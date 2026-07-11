@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useMerchantStore } from '@/store';
 import { useRouter } from 'next/navigation';
+import { API_BASE_URL } from '@/lib/api.config';
 import { MerchantProduct } from '@/types';
 import Image from 'next/image';
 
@@ -16,13 +17,39 @@ export default function MerchantProducts() {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      router.push('/merchant/login');
+       router.push('/merchant-login');
+      return;
     }
-    // Load products from localStorage
-    const storedProducts = localStorage.getItem('merchantProducts');
-    if (storedProducts) {
-      setProducts(JSON.parse(storedProducts));
-    }
+
+      // if (!isLoaded) {
+      //   return;
+      // }
+
+    const fetchProducts = async () => {
+      try {
+        const token = localStorage.getItem('merchant_token');
+        if (!token) {
+          throw new Error('Authentication required');
+        }
+
+        const response = await fetch(`${API_BASE_URL}/merchant/products`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to load products');
+        }
+
+        const data = await response.json();
+        setProducts(data);
+      } catch (err) {
+        console.error('Failed to load merchant products:', err);
+      }
+    };
+
+    fetchProducts();
   }, [isLoggedIn, router]);
 
   const filteredProducts = products.filter((p) => {
@@ -31,13 +58,37 @@ export default function MerchantProducts() {
     return matchesSearch && matchesCategory;
   });
 
-  const handleDelete = (id: number) => {
-    const updated = products.filter((p) => p.id !== id);
-    setProducts(updated);
-    localStorage.setItem('merchantProducts', JSON.stringify(updated));
+  const handleDelete = async (id: string | number) => {
+    try {
+      const token = localStorage.getItem('merchant_token');
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      const response = await fetch(`${API_BASE_URL}/products/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete product');
+      }
+
+      setProducts((current) => current.filter((p) => p.id !== id));
+    } catch (err) {
+      console.error('Failed to delete product:', err);
+    }
   };
 
   const categories = ['T-Shirts', 'Jackets', 'Hoodies', 'Pants', 'Accessories'];
+
+  const getProductImageUrl = (product: MerchantProduct) => {
+    const fallback = 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80';
+    const directImage = product.image_url || product.imgs?.[0] || product.images?.[0]?.url || product.images?.[0]?.optimizedUrl;
+    return typeof directImage === 'string' && directImage.trim() ? directImage : fallback;
+  };
 
   if (!merchant) return null;
 
@@ -103,9 +154,10 @@ export default function MerchantProducts() {
                     <div className="flex items-center gap-3">
                       <div className="relative w-10 h-10 bg-gray-800 rounded">
                         <Image
-                          src={product.imgs[0]}
+                          src={getProductImageUrl(product)}
                           alt={product.name}
                           fill
+                          sizes="40px"
                           className="object-cover rounded"
                         />
                       </div>

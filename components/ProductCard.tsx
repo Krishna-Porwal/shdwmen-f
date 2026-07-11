@@ -1,10 +1,11 @@
 'use client';
 
+import React from 'react';
 import Image from 'next/image';
 import { Product } from '@/types';
+import { getAvailableSizes } from '@/lib/products';
 import { useStore } from '@/store';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 
 interface ProductCardProps {
   product: Product;
@@ -12,20 +13,36 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const router = useRouter();
-  const { addToWishlist, removeFromWishlist, isInWishlist, showToast } = useStore();
-  const [isWishlisted, setIsWishlisted] = useState(isInWishlist(product.id));
+  const { addToCart, addToWishlist, removeFromWishlist, showToast } = useStore();
+  const isWishlisted = useStore((state) => state.wishlist.some((w) => w.productId === product.id));
+
+  const availableSizes = getAvailableSizes(product);
+  const defaultSize = availableSizes[0];
 
   const handleWishlist = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isWishlisted) {
       removeFromWishlist(product.id);
-      setIsWishlisted(false);
       showToast('Removed from wishlist', 'info');
     } else {
       addToWishlist(product.id);
-      setIsWishlisted(true);
       showToast('Added to wishlist', 'success');
     }
+  };
+
+  const handleQuickAdd = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!defaultSize) {
+      showToast('Please select a size before adding to cart', 'error');
+      return;
+    }
+    addToCart({
+      productId: product.id,
+      size: defaultSize,
+      quantity: 1,
+      price: product.price,
+    });
+    showToast('Added to cart', 'success');
   };
 
   const handleClick = () => {
@@ -37,28 +54,32 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <div
       onClick={handleClick}
-      className="cursor-pointer transition-all duration-300 group"
+      className="group cursor-pointer transition-all duration-300 hover:-translate-y-1"
     >
       <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-gray-100 mb-4">
         <Image
-          src={product.imgs[0]}
+          src={product.image_url || product.imgs?.[0] || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
           alt={product.name}
           fill
-          className="object-cover w-full h-full group-hover:scale-106 transition-transform duration-700"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          className="object-cover w-full h-full transform transition-transform duration-700 group-hover:scale-110"
         />
-        <Image
-          src={product.imgs[1] || product.imgs[0]}
-          alt={product.name}
-          fill
-          className="object-cover w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-        />
+        {(product.imgs?.[1] || product.image_url) && (
+          <Image
+            src={product.imgs?.[1] || product.image_url || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
+            alt={product.name}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+          />
+        )}
 
-        {product.tags.length > 0 && (
+        {product.tags && product.tags.length > 0 && (
           <div className="absolute top-3 left-3 flex flex-col gap-1 z-10">
             {product.tags.map((tag) => (
               <span
                 key={tag}
-                className={`text-xs font-bold px-2.5 py-1.5 rounded-sm text-white uppercase letter-spacing-[0.1em] ${
+                className={`text-xs font-bold px-2.5 py-1.5 rounded-sm text-white uppercase ${
                   tag === 'new'
                     ? 'bg-black'
                     : tag === 'sale'
@@ -93,16 +114,19 @@ export default function ProductCard({ product }: ProductCardProps) {
         </button>
 
         <div className="absolute bottom-0 left-0 right-0 bg-black/88 backdrop-blur-[10px] px-3 py-3 text-center transform translate-y-full group-hover:translate-y-0 transition-transform duration-300 rounded-b-lg">
-          <span className="text-xs font-bold uppercase letter-spacing-[0.15em] text-white">
-            Quick Add
-          </span>
+          <button
+            onClick={handleQuickAdd}
+            className="w-full rounded-lg bg-accent px-3 py-2 text-xs font-bold uppercase text-black transition hover:bg-accent/90"
+          >
+            Add to cart
+          </button>
         </div>
       </div>
 
       <div className="mb-3">
-        <h3 className="text-sm font-bold letter-spacing-[0.02em]">{product.name}</h3>
+        <h3 className="text-sm font-bold tracking-tight">{product.name}</h3>
         <p className="text-xs text-gray-600 mt-0.5">{product.category}</p>
-        <div className="flex items-center gap-2.5 mt-2">
+        <div className="flex items-center gap-2.5 mt-2 flex-wrap">
           <span className="text-base font-bold">₹{product.price.toLocaleString('en-IN')}</span>
           {product.oldPrice && (
             <>
@@ -111,18 +135,20 @@ export default function ProductCard({ product }: ProductCardProps) {
             </>
           )}
         </div>
-        <div className="flex gap-0.5 mt-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <span
-              key={i}
-              className={`text-xs ${
-                i < Math.floor(product.rating) ? 'text-accent' : 'text-gray-200'
-              }`}
-            >
-              ★
-            </span>
-          ))}
-        </div>
+        {product.rating && (
+          <div className="flex gap-0.5 mt-1">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <span
+                key={i}
+                className={`text-xs ${
+                  i < Math.floor(product.rating || 0) ? 'text-accent' : 'text-gray-200'
+                }`}
+              >
+                ★
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

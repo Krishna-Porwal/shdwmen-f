@@ -4,73 +4,145 @@ import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useMerchantStore } from '@/store';
+import { API_BASE_URL } from '@/lib/api.config';
 import { MerchantProduct } from '@/types';
 import ImageUpload from '@/components/ImageUpload';
+import { useSession } from '@clerk/nextjs';
 
 export default function EditProduct() {
   const { merchant, isLoggedIn } = useMerchantStore();
+  const { session } = useSession();
   const router = useRouter();
   const params = useParams();
-  const productId = parseInt(params.id as string);
+  const productId = params.id as string;
 
   const [formData, setFormData] = useState({
     name: '',
     brand: '',
+    categoryTop: 'Men',
     category: 'T-Shirts',
     price: '',
     oldPrice: '',
     desc: '',
     stock: '10',
+    tags: '',
     colors: '',
     sizes: '',
+    estimatedDeliveryDays: '0',
+    status: 'active',
+    isSponsored: false,
   });
   const [images, setImages] = useState<string[]>([]);
+  const [sizeStock, setSizeStock] = useState([{ size: 'S', stock: '0' }]);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) {
-      router.push('/merchant/login');
+      router.push('/merchant-login');
       return;
     }
 
-    const storedProducts = JSON.parse(localStorage.getItem('merchantProducts') || '[]');
-    const product = storedProducts.find((p: MerchantProduct) => p.id === productId);
+    const fetchProduct = async () => {
+      try {
+        const clerkToken = await session?.getToken?.().catch(() => null);
+        const merchantToken = typeof window !== 'undefined' ? localStorage.getItem('merchant_token') : null;
+        const token = merchantToken || clerkToken || (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null);
+        if (!token) {
+          throw new Error('Authentication required');
+        }
 
-    if (!product) {
-      router.push('/merchant/products');
-      return;
-    }
+        const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
-    setFormData({
-      name: product.name,
-      brand: product.brand,
-      category: product.category,
-      price: product.price.toString(),
-      oldPrice: product.oldPrice?.toString() || '',
-      desc: product.desc,
-      stock: product.stock.toString(),
-      colors: product.colors.join(', '),
-      sizes: product.sizes.join(', '),
-    });
-    setImages(product.imgs || []);
-  }, [isLoggedIn, productId, router]);
+        if (!response.ok) {
+          router.push('/merchant/products');
+          return;
+        }
+
+        const product: MerchantProduct = await response.json();
+
+        setFormData({
+          name: product.name,
+          brand: product.brand || 'SHDWMEN',
+          categoryTop: product.category_top || (product.gender === 'Boys' ? 'Boys' : 'Men'),
+          category: product.category,
+          price: String(product.price),
+          oldPrice: String(product.mrp || product.oldPrice || ''),
+          desc: product.description || product.desc || '',
+          stock: String(product.stock ?? 0),
+          tags: (product.tags || []).join(', '),
+          colors: (product.colors || []).join(', '),
+          sizes: (product.sizes || []).join(', '),
+          estimatedDeliveryDays: String(product.estimated_delivery_days ?? 0),
+          status: product.status || 'active',
+          isSponsored: Boolean(product.is_sponsored),
+        });
+        setSizeStock(
+          Array.isArray(product.size_stock) && product.size_stock.length > 0
+            ? product.size_stock.map((item) => ({ size: item.size || '', stock: String(item.stock || 0) }))
+            : [{ size: 'S', stock: String(product.stock ?? 0) }]
+        );
+        setImages(product.imgs?.length ? product.imgs : product.image_url ? [product.image_url] : []);
+      } catch (err) {
+        router.push('/merchant/products');
+      }
+    };
+
+    fetchProduct();
+  }, [isLoggedIn, productId, router, session]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target as HTMLInputElement;
+    if (name === 'categoryTop') {
+      const nextTop = value;
+      const nextCategories = {
+        Men: ['T-Shirts', 'Jackets', 'Hoodies', 'Pants', 'Accessories'],
+        Boys: ['T-Shirts', 'Sweaters', 'Shorts', 'Jeans', 'Accessories'],
+      } as const;
+      setFormData((prev) => ({
+        ...prev,
+        categoryTop: nextTop,
+        category: nextCategories[nextTop as keyof typeof nextCategories][0] || prev.category,
+      }));
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
   };
 
   const handleImagesSelected = (selectedImages: string[]) => {
     setImages(selectedImages);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSizeStockChange = (index: number, field: 'size' | 'stock', value: string) => {
+    setSizeStock((prev) =>
+      prev.map((item, idx) =>
+        idx === index ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const addSizeStockRow = () => {
+    setSizeStock((prev) => [...prev, { size: '', stock: '0' }]);
+  };
+
+  const removeSizeStockRow = (index: number) => {
+    setSizeStock((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
 
-    if (!formData.name || !formData.price) {
+    if (!formData.name || !formData.price || !formData.category) {
       setError('Please fill in required fields');
       setIsLoading(false);
       return;
@@ -83,61 +155,76 @@ export default function EditProduct() {
     }
 
     try {
-      const storedProducts = JSON.parse(localStorage.getItem('merchantProducts') || '[]');
-      const updated = storedProducts.map((p: MerchantProduct) =>
-        p.id === productId
-          ? {
-              ...p,
-              name: formData.name,
-              brand: formData.brand,
-              category: formData.category,
-              price: parseInt(formData.price),
-              oldPrice: formData.oldPrice ? parseInt(formData.oldPrice) : undefined,
-              desc: formData.desc,
-              stock: parseInt(formData.stock),
-              colors: formData.colors.split(',').map((c) => c.trim()),
-              sizes: formData.sizes.split(',').map((s) => s.trim()),
-              imgs: images,
-              updatedAt: new Date().toISOString(),
-            }
-          : p
-      );
+      const clerkToken = await session?.getToken?.().catch(() => null);
+      const merchantToken = typeof window !== 'undefined' ? localStorage.getItem('merchant_token') : null;
+      const token = merchantToken || clerkToken || (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null);
+      if (!token) {
+        setError('Authentication required. Please sign in again.');
+        setIsLoading(false);
+        return;
+      }
 
-      localStorage.setItem('merchantProducts', JSON.stringify(updated));
+        const sizeStockPayload = sizeStock
+          .filter((item) => item.size.trim() !== '')
+          .map((item) => ({
+            size: item.size.trim(),
+            stock: Math.max(0, Number(item.stock) || 0),
+          }));
 
-      // Update in main products list
-      const allProducts = JSON.parse(localStorage.getItem('allProducts') || '[]');
-      const allUpdated = allProducts.map((p: MerchantProduct) =>
-        p.id === productId
-          ? {
-              ...p,
-              name: formData.name,
-              brand: formData.brand,
-              category: formData.category,
-              price: parseInt(formData.price),
-              oldPrice: formData.oldPrice ? parseInt(formData.oldPrice) : undefined,
-              desc: formData.desc,
-              stock: parseInt(formData.stock),
-              colors: formData.colors.split(',').map((c) => c.trim()),
-              sizes: formData.sizes.split(',').map((s) => s.trim()),
-              imgs: images,
-              updatedAt: new Date().toISOString(),
-            }
-          : p
-      );
-      localStorage.setItem('allProducts', JSON.stringify(allUpdated));
+        const resolvedStock = sizeStockPayload.length > 0
+          ? sizeStockPayload.reduce((sum, item) => sum + item.stock, 0)
+          : Number(formData.stock) || 0;
 
-      router.push('/merchant/products');
-    } catch (err) {
-      setError('Failed to update product. Please try again.');
-    }
+        const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            brand: formData.brand,
+            description: formData.desc,
+            price: Number(formData.price),
+            mrp: formData.oldPrice ? Number(formData.oldPrice) : undefined,
+            category_top: formData.categoryTop,
+            category: formData.category,
+            tags: formData.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+            estimated_delivery_days: Number(formData.estimatedDeliveryDays) || 0,
+            status: formData.status,
+            is_sponsored: formData.isSponsored,
+            colors: formData.colors.split(',').map((c) => c.trim()).filter(Boolean),
+            sizes: formData.sizes.split(',').map((s) => s.trim()).filter(Boolean),
+            image_url: images[0] || undefined,
+            imgs: images,
+            images: images.map((url) => ({ url })),
+            size_stock: sizeStockPayload.length > 0 ? sizeStockPayload : undefined,
+            stock: resolvedStock,
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(errorData?.error || 'Failed to update product');
+        }
+
+        router.push('/merchant/products');
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : 'Failed to update product. Please try again.';
+        setError(errorMsg);
+      }
 
     setIsLoading(false);
   };
 
   if (!isLoggedIn) return null;
 
-  const categories = ['T-Shirts', 'Jackets', 'Hoodies', 'Pants', 'Accessories'];
+  const categoryTopOptions = ['Men', 'Boys'];
+  const subcategoryMap = {
+    Men: ['T-Shirts', 'Jackets', 'Hoodies', 'Pants', 'Accessories'],
+    Boys: ['T-Shirts', 'Sweaters', 'Shorts', 'Jeans', 'Accessories'],
+  } as const;
+  const categories = subcategoryMap[formData.categoryTop as keyof typeof subcategoryMap];
 
   return (
     <div className="min-h-screen bg-black px-4 sm:px-6 lg:px-10 py-10">
@@ -180,6 +267,23 @@ export default function EditProduct() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
+              <label className="block text-sm text-gray-400 mb-2">Shop Segment *</label>
+              <select
+                name="categoryTop"
+                value={formData.categoryTop}
+                onChange={handleChange}
+                className="w-full px-4 py-3 bg-gray-800 border border-gray-700 text-white focus:outline-none focus:border-accent transition-colors"
+                required
+              >
+                {categoryTopOptions.map((top) => (
+                  <option key={top} value={top}>
+                    {top}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label className="block text-sm text-gray-400 mb-2">Category *</label>
               <select
                 name="category"
@@ -195,7 +299,9 @@ export default function EditProduct() {
                 ))}
               </select>
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm text-gray-400 mb-2">Stock *</label>
               <input
@@ -208,9 +314,7 @@ export default function EditProduct() {
                 required
               />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm text-gray-400 mb-2">Price (₹) *</label>
               <input
@@ -223,9 +327,11 @@ export default function EditProduct() {
                 required
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm text-gray-400 mb-2">Old Price (₹)</label>
+              <label className="block text-sm text-gray-400 mb-2">MRP (₹)</label>
               <input
                 type="number"
                 name="oldPrice"
@@ -235,6 +341,61 @@ export default function EditProduct() {
                 min="0"
               />
             </div>
+
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Estimated Delivery (days)</label>
+              <input
+                type="number"
+                name="estimatedDeliveryDays"
+                value={formData.estimatedDeliveryDays}
+                onChange={handleChange}
+                className="w-full px-4 py-3 bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-accent transition-colors"
+                min="0"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Product Status</label>
+              <select
+                name="status"
+                value={formData.status}
+                onChange={handleChange}
+                className="w-full px-4 py-3 bg-gray-800 border border-gray-700 text-white focus:outline-none focus:border-accent transition-colors"
+              >
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="out_of_stock">Out of stock</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <input
+                id="isSponsored"
+                name="isSponsored"
+                type="checkbox"
+                checked={formData.isSponsored}
+                onChange={handleChange}
+                className="h-5 w-5 rounded border-gray-700 bg-gray-800 text-accent focus:ring-accent"
+              />
+              <label htmlFor="isSponsored" className="text-sm text-gray-400">
+                Sponsored product
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">Tags</label>
+            <input
+              type="text"
+              name="tags"
+              value={formData.tags}
+              onChange={handleChange}
+              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-accent transition-colors"
+              placeholder="e.g. summer, cotton, bestseller"
+            />
           </div>
 
           <div>
@@ -246,6 +407,43 @@ export default function EditProduct() {
               className="w-full px-4 py-3 bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-accent transition-colors resize-none"
               rows={4}
             />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-400">Size / Stock</p>
+              <button type="button" onClick={addSizeStockRow} className="text-xs text-accent uppercase tracking-wider">
+                + Add row
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3">
+              {sizeStock.map((item, index) => (
+                <div key={`${item.size}-${index}`} className="grid grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    value={item.size}
+                    onChange={(e) => handleSizeStockChange(index, 'size', e.target.value)}
+                    placeholder="Size"
+                    className="px-3 py-2 bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-accent"
+                  />
+                  <input
+                    type="number"
+                    value={item.stock}
+                    onChange={(e) => handleSizeStockChange(index, 'stock', e.target.value)}
+                    min="0"
+                    placeholder="Stock"
+                    className="px-3 py-2 bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSizeStockRow(index)}
+                    className="px-3 py-2 bg-red-700 text-white rounded-md hover:bg-red-600 transition-colors"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -1,71 +1,134 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useStore } from '@/store';
-import { getProductById } from '@/lib/products';
-import ProductCard from '@/components/ProductCard';
-import Card3D from '@/components/Card3D';
+import { useUser, RedirectToSignIn } from '@clerk/nextjs';
+import { getProductsByIds, getAvailableSizes } from '@/lib/products';
+import type { Product } from '@/types';
 
-export default function WishlistPage() {
-  const wishlist = useStore((state) => state.wishlist);
-  const clearWishlist = useStore((state) => state.clearWishlist);
+function WishlistContent() {
+  const { wishlist, removeFromWishlist, addToCart, showToast } = useStore();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const wishlistProducts = wishlist
-    .map((item) => getProductById(item.productId))
-    .filter(Boolean);
+  useEffect(() => {
+    const fetchWishlistProducts = async () => {
+      if (wishlist.length === 0) {
+        setProducts([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      const productIds = wishlist.map((item) => item.productId);
+      const fetched = await getProductsByIds(productIds);
+      setProducts(fetched);
+      setLoading(false);
+    };
+
+    fetchWishlistProducts();
+  }, [wishlist]);
+
+  const handleAddToCart = (product: Product) => {
+    const availableSizes = getAvailableSizes(product);
+    const defaultSize = availableSizes[0];
+    if (!defaultSize) {
+      showToast('Please select a size before adding to cart', 'error');
+      return;
+    }
+    addToCart({
+      productId: product.id,
+      size: defaultSize,
+      quantity: 1,
+      price: product.price,
+    });
+    showToast('Added to cart', 'success');
+  };
+
+  const handleRemove = (productId: string | number) => {
+    removeFromWishlist(productId);
+    showToast('Removed from wishlist', 'info');
+  };
+
+  if (loading) {
+    return (
+      <div className="w-full pt-[72px] min-h-screen flex items-center justify-center">
+        <p className="text-xl text-gray-600">Loading wishlist...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full pt-[72px]">
-      <div className="max-w-7xl mx-auto">
-        <div className="py-12 px-10 flex items-end justify-between flex-wrap gap-4">
+    <div className="w-full pt-[72px] min-h-screen bg-white">
+      <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-10">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>
-            <p className="text-xs font-bold uppercase text-accent mb-2" style={{ letterSpacing: '0.3em' }}>
-              Your Collection
-            </p>
-            <h1 className="font-display text-5xl uppercase" style={{ letterSpacing: '0.04em' }}>
-              Wishlist
+            <h1 className="font-display text-4xl uppercase mb-2" style={{ letterSpacing: '0.04em' }}>
+              My Wishlist
             </h1>
-            <p className="text-sm text-gray-400 mt-1">
-              {wishlistProducts.length} items saved
-            </p>
+            <p className="text-gray-500">Save your favorite pieces and move them into cart anytime.</p>
           </div>
-          {wishlistProducts.length > 0 && (
-            <button
-              onClick={clearWishlist}
-              className="btn btn-outline-dark btn-sm"
-            >
-              Clear All
-            </button>
-          )}
+          <Link href="/shop" className="btn btn-outline-dark w-full sm:w-auto">
+            Continue shopping
+          </Link>
         </div>
 
-        <div className="px-10 pb-20">
-          {wishlistProducts.length === 0 ? (
-            <div className="text-center py-32">
-              <div className="text-6xl mb-6">🖤</div>
-              <h2 className="font-display text-4xl uppercase mb-3" style={{ letterSpacing: '0.04em' }}>
-                Your Wishlist Is Empty
-              </h2>
-              <p className="text-gray-600 mb-8">
-                Save pieces you love and come back anytime.
-              </p>
-              <button
-                onClick={() => window.location.href = '/shop'}
-                className="btn btn-primary"
-              >
-                Explore Collection
-              </button>
-            </div>
-          ) : (
-            <div className="products-grid">
-              {wishlistProducts.map((product) => (
-                <Card3D key={product!.id}>
-                  <ProductCard product={product!} />
-                </Card3D>
-              ))}
-            </div>
-          )}
-        </div>
+        {products.length === 0 ? (
+          <div className="text-center py-24 border border-dashed border-gray-300 rounded-xl">
+            <p className="text-xl text-gray-600 mb-4">No items in your wishlist.</p>
+            <Link href="/shop" className="btn btn-primary">
+              Browse clothes
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {products.map((product) => (
+              <div key={product.id} className="group border border-gray-200 rounded-3xl overflow-hidden transition-shadow hover:shadow-lg">
+                <Link href={`/product/${product.id}`} className="block relative aspect-[3/4] overflow-hidden bg-gray-100">
+                  <img
+                    src={product.image_url || product.imgs?.[0] || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
+                    alt={product.name}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  />
+                </Link>
+                <div className="p-5 bg-white">
+                  <p className="text-xs uppercase tracking-[0.25em] text-accent mb-2">{product.category}</p>
+                  <h2 className="font-bold text-lg mb-2">{product.name}</h2>
+                  <p className="text-sm text-gray-500 mb-4 line-clamp-2">{product.desc || 'A premium fashion piece for your wardrobe.'}</p>
+                  <div className="flex items-center justify-between mb-5">
+                    <span className="font-bold">₹{product.price.toLocaleString('en-IN')}</span>
+                    {product.discount && <span className="text-xs font-bold text-danger">{product.discount}% OFF</span>}
+                  </div>
+                  <div className="grid gap-3">
+                    <button
+                      onClick={() => handleAddToCart(product)}
+                      className="btn btn-primary w-full"
+                    >
+                      Add to cart
+                    </button>
+                    <button
+                      onClick={() => handleRemove(product.id)}
+                      className="btn btn-outline-dark w-full"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
+}
+
+export default function WishlistPage() {
+  const { user, isLoaded } = useUser();
+
+  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center">Loading...</div>;
+  if (!user) return <RedirectToSignIn />;
+
+  return <WishlistContent />;
 }

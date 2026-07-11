@@ -9,10 +9,6 @@
     @apply box-border;
   }
 
-  html {
-    scroll-behavior: smooth;
-  }
-
   body {
     @apply bg-white text-black antialiased overflow-x-hidden;
     -webkit-font-smoothing: antialiased;

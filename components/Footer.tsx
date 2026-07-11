@@ -30,7 +30,7 @@ export default function Footer() {
               Shop
             </h4>
             <ul className="space-y-2">
-              {['New Arrivals', "Men's", "Women's", 'Hoodies', 'Sale'].map((item) => (
+              {['New Arrivals', "Men's", 'Hoodies', 'Sale'].map((item) => (
                 <li key={item}>
                   <a href="#" className="text-sm text-gray-400 hover:text-white transition-all">
                     {item}

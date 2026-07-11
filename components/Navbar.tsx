@@ -1,16 +1,33 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useStore } from '@/store';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { UserButton, SignInButton, useUser } from '@clerk/nextjs';
 
 export default function Navbar() {
   const router = useRouter();
+  const [searchTerm, setSearchTerm] = useState('');
+  const { user, isLoaded } = useUser();
   const cart = useStore((state) => state.cart);
   const wishlist = useStore((state) => state.wishlist);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleNavigation = (path: string) => {
     router.push(path);
+  };
+
+  const handleSearch = () => {
+    if (searchTerm.trim()) {
+      router.push(`/shop?search=${encodeURIComponent(searchTerm.trim())}`);
+    } else {
+      router.push('/shop');
+    }
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -28,17 +45,11 @@ export default function Navbar() {
         <a onClick={() => handleNavigation('/shop')} className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
           Shop
         </a>
-        <a className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
-          Men
+        <a onClick={() => handleNavigation('/orders')} className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
+          Orders
         </a>
-        <a className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
-          Women
-        </a>
-        <a className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
+        <a onClick={() => handleNavigation('/shop?search=new')} className="text-xs font-bold uppercase text-gray-600 hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
           New Arrivals
-        </a>
-        <a onClick={() => handleNavigation('/merchant/dashboard')} className="text-xs font-bold uppercase text-accent hover:text-black transition-all cursor-pointer" style={{ letterSpacing: '0.12em' }}>
-          Merchant
         </a>
       </div>
 
@@ -48,7 +59,14 @@ export default function Navbar() {
             <circle cx="11" cy="11" r="7" />
             <line x1="16.5" y1="16.5" x2="22" y2="22" />
           </svg>
-          <input type="text" placeholder="Search styles..." className="bg-none border-none outline-none text-xs w-40" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            placeholder="Search styles..."
+            className="bg-none border-none outline-none text-xs w-40"
+          />
         </div>
 
         <button
@@ -58,7 +76,7 @@ export default function Navbar() {
           <svg viewBox="0 0 24 24" className="w-5 h-5 stroke-black fill-none stroke-[1.8]">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
           </svg>
-          {wishlist.length > 0 && (
+          {mounted && wishlist.length > 0 && (
             <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-black text-[0.6rem] font-bold flex items-center justify-center">
               {wishlist.length}
             </span>
@@ -74,19 +92,24 @@ export default function Navbar() {
             <line x1="3" y1="6" x2="21" y2="6" />
             <path d="M16 10a4 4 0 01-8 0" />
           </svg>
-          {cartCount > 0 && (
+          {mounted && cartCount > 0 && (
             <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-black text-[0.6rem] font-bold flex items-center justify-center animate-pop">
               {cartCount}
             </span>
           )}
         </button>
 
-        <button onClick={() => handleNavigation('/login')} className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 transition-all">
-          <svg viewBox="0 0 24 24" className="w-5 h-5 stroke-black fill-none stroke-[1.8]">
-            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </button>
+        {mounted && isLoaded && !user && (
+          <SignInButton mode="modal">
+            <button className="text-xs font-bold uppercase px-4 py-2 border border-black rounded hover:bg-black hover:text-white transition-all" style={{ letterSpacing: '0.12em' }}>
+              Login
+            </button>
+          </SignInButton>
+        )}
+
+        {mounted && isLoaded && user && (
+          <UserButton />
+        )}
       </div>
     </nav>
   );

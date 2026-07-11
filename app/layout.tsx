@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ClerkProviderWrapper } from './ClerkProviderWrapper';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
@@ -23,12 +24,12 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body bg-white text-black overflow-x-hidden">
-        <Navbar />
-        <main style={{ paddingTop: '72px' }}>
-          {children}
-        </main>
-        <Footer />
-        <Toast />
+        <ClerkProviderWrapper>
+          <Navbar />
+          <main style={{ paddingTop: '72px' }}>{children}</main>
+          <Footer />
+          <Toast />
+        </ClerkProviderWrapper>
       </body>
     </html>
   );

@@ -1,23 +1,67 @@
 'use client';
 
 import Image from 'next/image';
-import { getProductById, PRODUCTS } from '@/lib/products';
+import { getProductById, getRelatedProducts, getAvailableSizes } from '@/lib/products';
 import { useStore } from '@/store';
 import ProductCard from '@/components/ProductCard';
 import Card3D from '@/components/Card3D';
 import AccordionItem from '@/components/AccordionItem';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import type { Product } from '@/types';
 
 export default function ProductDetailPage() {
   const params = useParams();
-  const productId = Number(params.id);
-  const product = getProductById(productId);
-  const { addToCart, showToast, addToWishlist, isInWishlist } = useStore();
+  const router = useRouter();
+  const productId = Array.isArray(params.id) ? params.id[0] : params.id || '';
+  const [product, setProduct] = useState<Product | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
+  const { addToCart, showToast, addToWishlist, removeFromWishlist } = useStore();
+  const isWishlisted = useStore((state) => state.wishlist.some((w) => w.productId === productId));
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [isWishlisted, setIsWishlisted] = useState(() => isInWishlist(productId));
   const [mainImage, setMainImage] = useState(0);
+
+  const availableSizes = product ? getAvailableSizes(product) : [];
+
+  useEffect(() => {
+    const fetchProduct = async () => {
+      if (!productId) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      const p = await getProductById(productId);
+      setProduct(p);
+      // no local wishlist state required; store selector keeps count accurate
+      setLoading(false);
+    };
+    fetchProduct();
+  }, [productId]);
+
+  useEffect(() => {
+    if (availableSizes.length > 0 && !selectedSize) {
+      setSelectedSize(availableSizes[0]);
+    }
+  }, [availableSizes, selectedSize]);
+
+  useEffect(() => {
+    const fetchRelated = async () => {
+      if (!product) return;
+      const related = await getRelatedProducts(product.category, product.id, 4);
+      setRelatedProducts(related);
+    };
+    fetchRelated();
+  }, [product]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-xl text-gray-600">Loading...</p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -27,18 +71,15 @@ export default function ProductDetailPage() {
     );
   }
 
-  const relatedProducts = PRODUCTS.filter(
-    (p) => p.category === product.category && p.id !== product.id
-  ).slice(0, 4);
-
   const handleAddToCart = () => {
-    if (!selectedSize) {
+    const sizeToUse = selectedSize || availableSizes[0];
+    if (!sizeToUse) {
       showToast('Please select a size', 'error');
       return;
     }
     addToCart({
       productId: product.id,
-      size: selectedSize,
+      size: sizeToUse,
       quantity,
       price: product.price,
     });
@@ -46,9 +87,11 @@ export default function ProductDetailPage() {
   };
 
   const handleWishlist = () => {
-    if (!isWishlisted) {
+    if (isWishlisted) {
+      removeFromWishlist(product.id);
+      showToast('Removed from wishlist', 'info');
+    } else {
       addToWishlist(product.id);
-      setIsWishlisted(true);
       showToast('Added to wishlist', 'success');
     }
   };
@@ -62,7 +105,7 @@ export default function ProductDetailPage() {
           <div className="order-2 md:order-1">
             <div className="aspect-[3/4] rounded-lg overflow-hidden bg-gray-100 mb-4 relative group max-w-sm mx-auto md:max-w-none">
               <Image
-                src={product.imgs[mainImage]}
+                src={(product.imgs?.[mainImage] || product.image_url || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80')}
                 alt={product.name}
                 fill
                 className="object-cover w-full h-full group-hover:scale-106 transition-transform duration-500"
@@ -73,7 +116,7 @@ export default function ProductDetailPage() {
               </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-2">
-              {product.imgs.map((img, idx) => (
+              {(product.imgs || []).map((img, idx) => (
                 <button
                   key={idx}
                   onClick={() => setMainImage(idx)}
@@ -107,14 +150,14 @@ export default function ProductDetailPage() {
                   <span
                     key={i}
                     className={`text-lg ${
-                      i < Math.floor(product.rating) ? 'text-accent' : 'text-gray-200'
+                      i < Math.floor(product.rating ?? 0) ? 'text-accent' : 'text-gray-200'
                     }`}
                   >
                     ★
                   </span>
                 ))}
               </div>
-              <span className="text-sm font-bold">{product.rating}</span>
+              <span className="text-sm font-bold">{product.rating ?? 0}</span>
               <span className="text-sm text-gray-400">({product.reviews} reviews)</span>
             </div>
 
@@ -141,7 +184,8 @@ export default function ProductDetailPage() {
             <div className="mb-6">
               <p className="text-xs sm:text-sm font-bold uppercase mb-3" style={{ letterSpacing: '0.1em' }}>Size</p>
               <div className="flex gap-2 flex-wrap">
-                {product.sizes.map((size) => (
+              {availableSizes.length > 0 ? (
+                availableSizes.map((size) => (
                   <button
                     key={size}
                     onClick={() => setSelectedSize(size)}
@@ -153,8 +197,11 @@ export default function ProductDetailPage() {
                   >
                     {size}
                   </button>
-                ))}
-              </div>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">No size data available for this product.</p>
+              )}
+            </div>
             </div>
 
             {/* QUANTITY */}
@@ -185,7 +232,21 @@ export default function ProductDetailPage() {
                 Add to Cart
               </button>
               <button
-                onClick={() => alert('Redirecting to checkout...')}
+                onClick={() => {
+                  const sizeToUse = selectedSize || availableSizes[0];
+                  if (!sizeToUse) {
+                    showToast('Please select a size', 'error');
+                    return;
+                  }
+                  addToCart({
+                    productId: product.id,
+                    size: sizeToUse,
+                    quantity,
+                    price: product.price,
+                  });
+                  showToast('Added to cart', 'success');
+                  setTimeout(() => router.push('/checkout'), 500);
+                }}
                 className="btn btn-outline-dark w-full justify-center py-3 sm:py-4 text-xs sm:text-sm"
               >
                 Buy Now
@@ -217,7 +278,7 @@ export default function ProductDetailPage() {
             <div className="border-t border-gray-200 py-6">
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">{product.desc}</p>
               <ul className="mt-4 space-y-2">
-                {product.features.map((feature, i) => (
+                {(product.features ?? []).map((feature, i) => (
                   <li key={i} className="flex items-center gap-2 text-sm text-gray-600">
                     <span className="w-1 h-1 rounded-full bg-accent flex-shrink-0"></span>
                     {feature}

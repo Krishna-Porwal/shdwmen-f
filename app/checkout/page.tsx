@@ -1,36 +1,74 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store';
-import { getProductById } from '@/lib/products';
-import Image from 'next/image';
+import { useUser, useSession, RedirectToSignIn } from '@clerk/nextjs';
+import { getProductsByIds } from '@/lib/products';
+import { AddressForm, type AddressFormData } from '@/components/AddressForm';
+import { PaymentSelector, type PaymentMethodType } from '@/components/PaymentSelector';
+import type { Product } from '@/types';
 
-export default function CheckoutPage() {
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
+function CheckoutContent() {
   const router = useRouter();
-  const { cart, showToast } = useStore();
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    state: 'Maharashtra',
-    pinCode: '',
-  });
-  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const { cart, clearCart, showToast } = useStore();
+  const { session } = useSession();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [step, setStep] = useState<'address' | 'payment' | 'review'>('address');
+  const [addressData, setAddressData] = useState<AddressFormData | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('razorpay');
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').trim();
+  const resolvedApiBaseUrl = apiBaseUrl.match(/^https?:\/\//i)
+    ? apiBaseUrl
+    : `http://${apiBaseUrl}`;
+  const normalizedApiBaseUrl = resolvedApiBaseUrl.replace(/\/$/, '');
+  const paymentApiBaseUrl = normalizedApiBaseUrl.endsWith('/api')
+    ? normalizedApiBaseUrl
+    : `${normalizedApiBaseUrl}/api`;
+
+  useEffect(() => {
+    const fetchCartProducts = async () => {
+      if (cart.length === 0) {
+        setProducts([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      const ids = cart.map((item) => item.productId);
+      const fetched = await getProductsByIds(ids);
+      setProducts(fetched);
+      setLoading(false);
+    };
+
+    fetchCartProducts();
+
+    // Load Razorpay script
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    document.body.appendChild(script);
+
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, [cart]);
 
   if (cart.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <p className="text-xl text-gray-600 mb-4">Your cart is empty</p>
-          <button
-            onClick={() => router.push('/shop')}
-            className="btn btn-primary"
-          >
+          <button onClick={() => router.push('/shop')} className="btn btn-primary">
             Continue Shopping
           </button>
         </div>
@@ -39,320 +77,293 @@ export default function CheckoutPage() {
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = Math.round(subtotal * 0.18);
-  const total = subtotal + tax;
+  const tax = Number((subtotal * 0.18).toFixed(2));
+  const total = Number((subtotal + tax).toFixed(2));
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const loadRazorpayScript = async (): Promise<void> => {
+    if (typeof window === 'undefined') {
+      throw new Error('Razorpay is only available in the browser');
+    }
+
+    if (window.Razorpay) {
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      let script = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]') as HTMLScriptElement | null;
+
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.async = true;
+        document.body.appendChild(script);
+      }
+
+      script.addEventListener('load', () => resolve());
+      script.addEventListener('error', () => reject(new Error('Failed to load Razorpay SDK')));
+    });
   };
 
-  const handleNextStep = () => {
-    if (step === 1) {
-      if (!formData.firstName || !formData.lastName || !formData.email) {
-        showToast('Please fill in all required fields', 'error');
+  const handleAddressSubmit = (data: AddressFormData) => {
+    setAddressData(data);
+    setStep('payment');
+  };
+
+  const handlePaymentSubmit = async () => {
+    if (!addressData) return;
+
+    setIsProcessing(true);
+    try {
+      const clerkToken = await session?.getToken?.().catch(() => null);
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const merchantToken = typeof window !== 'undefined' ? localStorage.getItem('merchant_token') : null;
+      const token = clerkToken || storedToken || merchantToken;
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      if (paymentMethod === 'razorpay') {
+        // Create Razorpay order on backend
+        const orderResponse = await fetch(
+          `${paymentApiBaseUrl}/payments/razorpay/create-order`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              amount: total * 100, // Amount in paise
+              items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+              shipping_address: addressData,
+            }),
+          }
+        );
+
+        if (!orderResponse.ok) {
+          const errorData = await orderResponse.json().catch(() => null);
+          throw new Error(errorData?.error || 'Failed to create payment order');
+        }
+
+        const { razorpay_order_id } = await orderResponse.json();
+
+        await loadRazorpayScript();
+
+        const options = {
+          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+          amount: total * 100,
+          currency: 'INR',
+          name: 'ShadowMen',
+          description: `Order for ₹${total}`,
+          order_id: razorpay_order_id,
+          prefill: {
+            name: `${addressData.firstName} ${addressData.lastName}`,
+            email: addressData.email,
+            contact: addressData.phone,
+          },
+          modal: {
+            ondismiss: () => {
+              setIsProcessing(false);
+            },
+          },
+          handler: async (response: any) => {
+            try {
+              const verifyResponse = await fetch(
+                `${paymentApiBaseUrl}/payments/razorpay/verify`,
+                {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                    items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+                    shipping_address: addressData,
+                  }),
+                }
+              );
+
+              if (!verifyResponse.ok) {
+                const errorData = await verifyResponse.json().catch(() => null);
+                throw new Error(errorData?.error || 'Payment verification failed');
+              }
+
+              clearCart();
+              showToast('Payment successful! Order placed 🎉', 'success');
+              router.push('/success');
+            } catch (error) {
+              console.error('Payment verification error:', error);
+              showToast(error instanceof Error ? error.message : 'Payment verification failed', 'error');
+            } finally {
+              setIsProcessing(false);
+            }
+          },
+        };
+
+        const razorpay = new window.Razorpay(options);
+        razorpay.open();
         return;
       }
-      setStep(2);
-    } else if (step === 2) {
-      setStep(3);
+
+      // Cash on Delivery flow
+      const orderResponse = await fetch(
+        `${paymentApiBaseUrl}/orders`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+            shipping_address: addressData,
+            payment_method: 'cod',
+          }),
+        }
+      );
+
+      if (!orderResponse.ok) {
+        const errorData = await orderResponse.json().catch(() => null);
+        throw new Error(errorData?.error || 'Failed to place order');
+      }
+
+      clearCart();
+      showToast('Order placed successfully! Pay on delivery 🎉', 'success');
+      router.push('/success');
+    } catch (error) {
+      console.error('Payment error:', error);
+      showToast(error instanceof Error ? error.message : 'Payment failed. Please try again.', 'error');
+      setIsProcessing(false);
     }
   };
 
-  const handlePrevStep = () => {
-    setStep(Math.max(1, step - 1));
-  };
-
-  const handlePlaceOrder = () => {
-    showToast('Order placed successfully! 🎉', 'success');
-    router.push('/success');
-  };
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-xl text-gray-600">Preparing checkout...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full pt-[72px]">
-      <div className="max-w-7xl mx-auto py-12 px-10">
-        <div className="grid grid-cols-[1fr_400px] gap-12 md:grid-cols-1">
-          {/* FORM */}
-          <div className="pt-8">
-<h1 className="font-display text-4xl uppercase mb-8" style={{ letterSpacing: '0.04em' }}>
-              Checkout
-            </h1>
-
-            {/* STEPS */}
-            <div className="flex items-center gap-2 mb-12 flex-wrap">
-              {[1, 2, 3].map((s, idx) => (
-                <div key={s} className="flex items-center gap-2">
-                  <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all ${
-                      step === s
-                        ? 'border-black bg-black text-white'
-                        : step > s
-                          ? 'border-success bg-success text-white'
-                          : 'border-gray-300'
-                    }`}
-                  >
-                    {step > s ? '✓' : s}
-                  </div>
-                  <span
-                    className={`text-xs font-bold uppercase transition-all ${
-                      step >= s ? 'text-black' : 'text-gray-400'
-                    }`}
-                  >
-                    {['Address', 'Payment', 'Review'][s - 1]}
-                  </span>
-                  {idx < 2 && (
-                    <div className="flex-1 h-0.5 bg-gray-200 min-w-5 mx-2"></div>
-                  )}
-                </div>
-              ))}
+    <div className="w-full pt-[72px] bg-white min-h-screen">
+      <div className="max-w-5xl mx-auto py-12 px-4 sm:px-6 lg:px-10">
+        <div className="mb-8">
+          <h1 className="font-display text-4xl uppercase mb-4" style={{ letterSpacing: '0.04em' }}>
+            Checkout
+          </h1>
+          <div className="flex gap-4">
+            <div className={`pb-2 border-b-2 ${step === 'address' ? 'border-black' : 'border-gray-300'}`}>
+              <p className="text-sm font-medium">Step 1: Address</p>
             </div>
+            <div className={`pb-2 border-b-2 ${step === 'payment' ? 'border-black' : 'border-gray-300'}`}>
+              <p className="text-sm font-medium">Step 2: Payment</p>
+            </div>
+          </div>
+        </div>
 
-            {/* STEP 1 - ADDRESS */}
-            {step === 1 && (
-              <div>
-                <label className="text-xs font-bold uppercase text-accent block mb-4" style={{ letterSpacing: '0.2em' }}>
-                  Delivery Address
-                </label>
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <input
-                    type="text"
-                    name="firstName"
-                    placeholder="First Name"
-                    value={formData.firstName}
-                    onChange={handleInputChange}
-                    className="px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all"
-                  />
-                  <input
-                    type="text"
-                    name="lastName"
-                    placeholder="Last Name"
-                    value={formData.lastName}
-                    onChange={handleInputChange}
-                    className="px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all"
-                  />
-                </div>
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all mb-4"
-                />
-                <input
-                  type="tel"
-                  name="phone"
-                  placeholder="Phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all mb-4"
-                />
-                <input
-                  type="text"
-                  name="address"
-                  placeholder="Address"
-                  value={formData.address}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all mb-4"
-                />
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <input
-                    type="text"
-                    name="city"
-                    placeholder="City"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    className="px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all"
-                  />
-                  <select
-                    name="state"
-                    value={formData.state}
-                    onChange={handleInputChange}
-                    className="px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm cursor-pointer focus:border-accent transition-all"
-                  >
-                    <option>Maharashtra</option>
-                    <option>Delhi</option>
-                    <option>Karnataka</option>
-                    <option>Tamil Nadu</option>
-                  </select>
-                </div>
-                <input
-                  type="text"
-                  name="pinCode"
-                  placeholder="PIN Code"
-                  value={formData.pinCode}
-                  onChange={handleInputChange}
-                  maxLength={6}
-                  className="w-full px-4 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all mb-6"
-                />
-                <button onClick={handleNextStep} className="btn btn-primary">
-                  Continue to Payment →
-                </button>
+        <div className="grid gap-8 lg:grid-cols-[1fr_0.5fr]">
+          <div>
+            {step === 'address' && (
+              <div className="bg-white rounded-3xl border border-gray-200 p-8">
+                <h2 className="text-2xl font-bold mb-6">Shipping Address</h2>
+                <AddressForm onSubmit={handleAddressSubmit} isLoading={isProcessing} />
               </div>
             )}
 
-            {/* STEP 2 - PAYMENT */}
-            {step === 2 && (
-              <div>
-                <label className="text-xs font-bold uppercase text-accent block mb-4" style={{ letterSpacing: '0.2em' }}>
-                  Payment Method
-                </label>
-                <div className="space-y-3 mb-8">
-                  {[
-                    { id: 'cod', label: 'Cash on Delivery', sub: 'Pay when your order arrives', icon: '💵' },
-                    { id: 'upi', label: 'UPI / BHIM', sub: 'PhonePe, GPay, Paytm', icon: '📱' },
-                    { id: 'card', label: 'Credit / Debit Card', sub: 'Visa, Mastercard, RuPay', icon: '💳' },
-                    { id: 'nb', label: 'Net Banking', sub: 'All major banks', icon: '🏦' },
-                  ].map((method) => (
-                    <button
-                      key={method.id}
-                      onClick={() => setPaymentMethod(method.id)}
-                      className={`w-full flex items-center gap-4 p-4 border-2 rounded-base transition-all text-left ${
-                        paymentMethod === method.id
-                          ? 'border-black bg-gray-100'
-                          : 'border-gray-200 hover:border-accent'
-                      }`}
-                    >
-                      <div
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                          paymentMethod === method.id
-                            ? 'border-black bg-black'
-                            : 'border-gray-300'
-                        }`}
-                      >
-                        {paymentMethod === method.id && (
-                          <div className="w-1.5 h-1.5 rounded-full bg-white"></div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-bold">{method.label}</p>
-                        <p className="text-xs text-gray-400">{method.sub}</p>
-                      </div>
-                      <span className="text-xl">{method.icon}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-4">
-                  <button onClick={handlePrevStep} className="btn btn-outline-dark flex-1">
-                    ← Back
-                  </button>
-                  <button onClick={handleNextStep} className="btn btn-primary flex-1">
-                    Review Order →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 3 - REVIEW */}
-            {step === 3 && (
-              <div>
-                <label className="text-xs font-bold uppercase text-accent block mb-4" style={{ letterSpacing: '0.2em' }}>
-                  Review Your Order
-                </label>
-                <div className="mb-6">
-                  {cart.map((item) => {
-                    const product = getProductById(item.productId);
-                    if (!product) return null;
-                    return (
-                      <div key={`${item.productId}-${item.size}`} className="flex gap-3 mb-4 items-center">
-                        <div className="relative w-14 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-gray-200">
-                          <Image
-                            src={product.imgs[0]}
-                            alt={product.name}
-                            fill
-                            className="object-cover"
-                          />
-                          <div className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-accent text-black text-xs font-bold flex items-center justify-center">
-                            {item.quantity}
-                          </div>
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-bold">{product.name}</p>
-                          <p className="text-xs text-gray-400">Size: {item.size}</p>
-                        </div>
-                        <p className="font-bold">₹{(item.price * item.quantity).toLocaleString('en-IN')}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="bg-gray-100 rounded-base p-4 mb-6">
-                  <p className="text-xs font-bold uppercase mb-3" style={{ letterSpacing: '0.1em' }}>
-                    Delivery Address
-                  </p>
-                  <p className="text-sm text-gray-600 leading-relaxed">
-                    {formData.firstName} {formData.lastName}
-                    <br />
-                    {formData.address}
-                    <br />
-                    {formData.city}, {formData.state} {formData.pinCode}
-                    <br />
-                    {formData.email}
-                  </p>
-                </div>
-
-                <div className="flex gap-4">
-                  <button onClick={handlePrevStep} className="btn btn-outline-dark flex-1">
-                    ← Back
-                  </button>
+            {step === 'payment' && addressData && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-3xl border border-gray-200 p-8">
+                  <h2 className="text-2xl font-bold mb-6">Delivery Address</h2>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-gray-600">Name</p>
+                      <p className="font-semibold">{addressData.firstName} {addressData.lastName}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-600">Phone</p>
+                      <p className="font-semibold">{addressData.phone}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <p className="text-gray-600">Address</p>
+                      <p className="font-semibold">{addressData.address}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-600">City</p>
+                      <p className="font-semibold">{addressData.city}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-600">PIN Code</p>
+                      <p className="font-semibold">{addressData.pinCode}</p>
+                    </div>
+                  </div>
                   <button
-                    onClick={handlePlaceOrder}
-                    className="btn btn-primary flex-1 btn-lg justify-center"
+                    onClick={() => setStep('address')}
+                    className="mt-6 text-sm font-medium text-blue-600 hover:underline"
                   >
-                    Place Order 🎉
+                    Edit Address
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-3xl border border-gray-200 p-8">
+                  <PaymentSelector selected={paymentMethod} onChange={setPaymentMethod} />
+                  <button
+                    onClick={handlePaymentSubmit}
+                    className="w-full mt-6 bg-black text-white py-3 px-4 rounded-lg font-semibold hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={isProcessing}
+                  >
+                    {isProcessing ? 'Processing...' : `Complete Payment - ₹${total.toLocaleString('en-IN')}`}
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* SUMMARY */}
-          <div className="bg-gray-100 rounded-lg p-7 h-fit md:sticky md:top-24">
-            <h2 className="text-base font-bold uppercase mb-6" style={{ letterSpacing: '0.05em' }}>
-              Order Summary
-            </h2>
-            <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
+          <div className="bg-gray-100 rounded-3xl p-6 h-fit">
+            <h3 className="font-bold text-lg mb-4">Order Summary</h3>
+            <div className="space-y-3 mb-6 max-h-96 overflow-y-auto">
               {cart.map((item) => {
-                const product = getProductById(item.productId);
-                if (!product) return null;
+                const product = products.find((prod) => prod.id === item.productId);
                 return (
-                  <div key={`${item.productId}-${item.size}`} className="flex justify-between text-xs">
-                    <span className="text-gray-600">
-                      {product.name} x {item.quantity}
-                    </span>
-                    <span>₹{(item.price * item.quantity).toLocaleString('en-IN')}</span>
+                  <div key={`${item.productId}-${item.size}`} className="flex justify-between items-start gap-2 pb-3 border-b border-gray-300">
+                    <div className="flex-1">
+                      <p className="font-medium text-sm">{product?.name || `Item`}</p>
+                      <p className="text-xs text-gray-600">{item.size} × {item.quantity}</p>
+                    </div>
+                    <p className="font-semibold text-sm">₹{(item.price * item.quantity).toLocaleString('en-IN')}</p>
                   </div>
                 );
               })}
             </div>
-            <div className="border-t border-gray-200 pt-4 space-y-2 mb-4">
+            <div className="space-y-2 border-t border-gray-300 pt-4">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Subtotal</span>
+                <span>Subtotal</span>
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Shipping</span>
-                <span className="text-success font-bold">Free</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Tax (18%)</span>
+                <span>Tax (18%)</span>
                 <span>₹{tax.toLocaleString('en-IN')}</span>
               </div>
-            </div>
-            <div className="border-t border-gray-200 pt-4">
-              <div className="flex justify-between text-base font-bold">
+              <div className="flex justify-between text-base font-bold pt-2 border-t border-gray-300">
                 <span>Total</span>
                 <span>₹{total.toLocaleString('en-IN')}</span>
               </div>
-            </div>
-            <div className="flex items-center gap-2 mt-6 bg-success/10 rounded-base p-3">
-              <span className="text-xs text-success">
-                🔒 256-bit encrypted secure checkout
-              </span>
             </div>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+export default function CheckoutPage() {
+  const { user, isLoaded } = useUser();
+
+  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center">Loading...</div>;
+  if (!user) return <RedirectToSignIn />;
+
+  return <CheckoutContent />;
 }

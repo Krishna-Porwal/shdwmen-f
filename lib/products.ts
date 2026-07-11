@@ -1,317 +1,103 @@
 import { Product } from '@/types';
+import { API_BASE_URL } from '@/lib/api.config';
 
-export const PRODUCTS: Product[] = [
-  {
-    id: 1,
-    name: 'Shadow Oversized Tee',
-    brand: 'SHDWMEN',
-    category: 'tshirts',
-    price: 1299,
-    oldPrice: 1899,
-    discount: 32,
-    rating: 4.8,
-    reviews: 124,
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
-    colors: ['black', 'white'],
-    tags: ['hot'],
-    desc: 'An everyday essential reimagined through the SHDWMEN lens. Oversized silhouette with dropped shoulders, made from premium 100% organic cotton for unmatched comfort and street-ready style.',
-    features: [
-      '100% Organic Cotton, 280 GSM',
-      'Dropped-shoulder boxy fit',
-      'Ribbed crew neck and cuffs',
-      'Screen-printed SHDWMEN logo',
-      'Machine washable',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1586790170083-2f9ceadc732d?w=600&q=80',
-      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80',
-    ],
-  },
-  {
-    id: 2,
-    name: 'Dark Matter Hoodie',
-    brand: 'SHDWMEN',
-    category: 'hoodies',
-    price: 2499,
-    oldPrice: 3299,
-    discount: 24,
-    rating: 4.9,
-    reviews: 89,
-    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    colors: ['black', 'gray'],
-    tags: ['new'],
-    desc: 'Heavyweight 380 GSM hoodie with kangaroo pocket and signature shadow embroidery. The ultimate street-ready layer.',
-    features: [
-      '380 GSM French Terry Cotton',
-      'Double-layered hood',
-      'Ribbed cuffs and hem',
-      'Embroidered SHDWMEN logo',
-      'Unisex oversized fit',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1556821840-3a63f15732ce?w=600&q=80',
-      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=600&q=80',
-    ],
-  },
-  {
-    id: 3,
-    name: 'Void Cargo Pants',
-    brand: 'SHDWMEN',
-    category: 'jeans',
-    price: 3199,
-    rating: 4.7,
-    reviews: 56,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'olive'],
-    tags: [],
-    desc: 'Relaxed cargo pants with multiple utility pockets. Streetwear-ready silhouette that moves with you.',
-    features: [
-      '98% Cotton 2% Elastane',
-      'Multiple cargo pockets',
-      'Adjustable drawstring',
-      'Relaxed fit through thigh',
-      'Tapered at ankle',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=600&q=80',
-      'https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&q=80',
-    ],
-  },
-  {
-    id: 4,
-    name: 'Phantom Bomber Jacket',
-    brand: 'SHDWMEN',
-    category: 'jackets',
-    price: 4999,
-    oldPrice: 5999,
-    discount: 17,
-    rating: 4.9,
-    reviews: 203,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'navy'],
-    tags: ['hot', 'sale'],
-    desc: 'Premium bomber with satin lining and embroidered back patch. The signature centrepiece of any SHDWMEN wardrobe.',
-    features: [
-      'Premium Polyester Shell',
-      'Full satin lining',
-      'Ribbed collar, cuffs and hem',
-      'YKK zipper closure',
-      'Embroidered back design',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=600&q=80',
-      'https://images.unsplash.com/photo-1559551409-dadc959f76b8?w=600&q=80',
-    ],
-  },
-  {
-    id: 5,
-    name: 'Eclipse Graphic Tee',
-    brand: 'SHDWMEN',
-    category: 'tshirts',
-    price: 899,
-    oldPrice: 1299,
-    discount: 31,
-    rating: 4.6,
-    reviews: 178,
-    sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-    colors: ['black', 'white'],
-    tags: ['sale'],
-    desc: 'Bold graphic tee featuring the SHDWMEN eclipse artwork. 100% ring-spun cotton with a relaxed cut.',
-    features: [
-      '100% Ring-Spun Cotton',
-      'Regular relaxed fit',
-      'Screen-printed graphic',
-      'Pre-shrunk fabric',
-      'Unisex sizing',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=600&q=80',
-      'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=600&q=80',
-    ],
-  },
-  {
-    id: 6,
-    name: 'Abyss Zip Hoodie',
-    brand: 'SHDWMEN',
-    category: 'hoodies',
-    price: 2799,
-    rating: 4.7,
-    reviews: 67,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'gray'],
-    tags: ['new'],
-    desc: 'Full-zip hoodie with contrast stitching and oversized fit. An essential SHDWMEN layering piece.',
-    features: [
-      '350 GSM Cotton Fleece',
-      'Full YKK zip closure',
-      'Kangaroo pocket',
-      'Contrast thread stitching',
-      'Dropped hem detail',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1509942774463-acf339cf87d5?w=600&q=80',
-      'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=600&q=80',
-    ],
-  },
-  {
-    id: 7,
-    name: 'Night Drift Joggers',
-    brand: 'SHDWMEN',
-    category: 'jeans',
-    price: 1899,
-    oldPrice: 2499,
-    discount: 24,
-    rating: 4.5,
-    reviews: 92,
-    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    colors: ['black', 'gray'],
-    tags: ['sale'],
-    desc: 'Relaxed tapered joggers with elastic waistband and side pockets. All-day comfort with street-ready aesthetics.',
-    features: [
-      '80% Cotton 20% Polyester',
-      'Elastic waistband with drawcord',
-      'Side slash pockets',
-      'Tapered fit',
-      'Ankle cuff with zipper',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1605518216938-7c31b7b14ad0?w=600&q=80',
-      'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=600&q=80',
-    ],
-  },
-  {
-    id: 8,
-    name: 'Silhouette Coach Jacket',
-    brand: 'SHDWMEN',
-    category: 'jackets',
-    price: 3599,
-    rating: 4.8,
-    reviews: 44,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'olive'],
-    tags: ['new'],
-    desc: 'Lightweight coach jacket with snap buttons and minimalist SHDWMEN branding. Your perfect transitional layer.',
-    features: [
-      '100% Nylon Shell',
-      'Snap button closure',
-      'Chest and side pockets',
-      'Mesh lining',
-      'Packable design',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600&q=80',
-      'https://images.unsplash.com/photo-1548126032-079a0fb0099d?w=600&q=80',
-    ],
-  },
-  {
-    id: 9,
-    name: 'Umbra Logo Cap',
-    brand: 'SHDWMEN',
-    category: 'accessories',
-    price: 699,
-    rating: 4.9,
-    reviews: 312,
-    sizes: ['ONE SIZE'],
-    colors: ['black', 'white', 'navy'],
-    tags: ['hot'],
-    desc: '6-panel structured cap with embroidered SHDWMEN logo. Adjustable strapback for a universal fit.',
-    features: [
-      '100% Cotton twill',
-      '6-panel structured fit',
-      'Embroidered front logo',
-      'Adjustable strapback',
-      'One size fits most',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=600&q=80',
-      'https://images.unsplash.com/photo-1534215754734-18e55d13e346?w=600&q=80',
-    ],
-  },
-  {
-    id: 10,
-    name: 'Shadow Thermal LS',
-    brand: 'SHDWMEN',
-    category: 'tshirts',
-    price: 1499,
-    oldPrice: 1999,
-    discount: 25,
-    rating: 4.6,
-    reviews: 55,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'gray'],
-    tags: ['new'],
-    desc: 'Long sleeve thermal with waffle knit texture. The perfect layering piece for cooler days.',
-    features: [
-      '100% Cotton Waffle Knit',
-      'Slim ribbed cuffs',
-      'Crew neck collar',
-      'Layerable slim fit',
-      'Pre-shrunk & stone-washed',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1571945153237-4929e783af4a?w=600&q=80',
-      'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=600&q=80',
-    ],
-  },
-  {
-    id: 11,
-    name: 'Wraith Windbreaker',
-    brand: 'SHDWMEN',
-    category: 'jackets',
-    price: 3999,
-    rating: 4.7,
-    reviews: 38,
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['black', 'white'],
-    tags: ['new'],
-    desc: 'Waterproof windbreaker with taped seams and reflective SHDWMEN branding. Built for the streets, ready for the elements.',
-    features: [
-      'Waterproof Nylon Shell',
-      'Taped waterproof seams',
-      'Adjustable hood',
-      'Reflective logo details',
-      'Packable into chest pocket',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1611312449408-fcece27cdbb7?w=600&q=80',
-      'https://images.unsplash.com/photo-1544966503-7cc5ac882d5f?w=600&q=80',
-    ],
-  },
-  {
-    id: 12,
-    name: 'Dusk Beanie',
-    brand: 'SHDWMEN',
-    category: 'accessories',
-    price: 499,
-    rating: 4.8,
-    reviews: 201,
-    sizes: ['ONE SIZE'],
-    colors: ['black', 'gray', 'olive'],
-    tags: ['hot'],
-    desc: '100% merino wool beanie with folded cuff and embroidered logo. A cold-weather essential.',
-    features: [
-      '100% Merino Wool',
-      'Folded cuff style',
-      'Embroidered SHDWMEN logo',
-      'Stretchy one-size fit',
-      'Hand wash only',
-    ],
-    imgs: [
-      'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=600&q=80',
-      'https://images.unsplash.com/photo-1511628195174-08ee52b37e55?w=600&q=80',
-    ],
-  },
-];
+// Fetch product by ID from backend API
+export async function getProductById(id: string | number): Promise<Product | undefined> {
+  try {
+    const stringId = typeof id === 'number' ? String(id) : id?.trim();
+    if (!stringId) {
+      console.warn('Invalid product ID provided:', id);
+      return undefined;
+    }
 
-export function getProductById(id: number): Product | undefined {
-  return PRODUCTS.find((p) => p.id === id);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(stringId)}`, { headers });
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch (error) {
+    console.error('Error fetching product:', error);
+  }
+  return undefined;
 }
 
-export function getProductsByIds(ids: number[]): Product[] {
-  return PRODUCTS.filter((p) => ids.includes(p.id));
+// Fetch multiple products by IDs from backend API
+export async function getProductsByIds(ids: (string | number)[]): Promise<Product[]> {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/products`, { headers });
+    if (response.ok) {
+      const allProducts = await response.json();
+      return (Array.isArray(allProducts) ? allProducts : allProducts?.products || []).filter((p: Product) =>
+        ids.includes(p.id)
+      );
+    }
+  } catch (error) {
+    console.error('Error fetching products:', error);
+  }
+  return [];
 }
 
-export function getRandomProducts(count: number): Product[] {
-  const shuffled = [...PRODUCTS].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+export function getAvailableSizes(product: Product): string[] {
+  return product.sizes?.length
+    ? product.sizes
+    : product.size_stock?.map((item) => item.size).filter(Boolean) ?? [];
 }
+
+// Fetch random products from backend API
+export async function getRandomProducts(count: number): Promise<Product[]> {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/products`, { headers });
+    if (response.ok) {
+      const allProducts = await response.json();
+      const products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
+      const shuffled = [...products].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, count);
+    }
+  } catch (error) {
+    console.error('Error fetching random products:', error);
+  }
+  return [];
+}
+
+// Fetch related products by category, excluding current product
+export async function getRelatedProducts(category: string, excludeId: string | number, limit = 4): Promise<Product[]> {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/products?category=${encodeURIComponent(category)}`, { headers });
+    if (response.ok) {
+      const allProducts = await response.json();
+      const products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
+      return products.filter((p: Product) => p.id !== excludeId).slice(0, limit);
+    }
+  } catch (error) {
+    console.error('Error fetching related products:', error);
+  }
+  return [];
+}
+
+// For backward compatibility - returns empty array
+// Deprecated: Use useProducts hook from hooks/useProducts.ts instead
+export const PRODUCTS: Product[] = [];
+

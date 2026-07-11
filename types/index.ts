@@ -1,30 +1,55 @@
 export type Product = {
-  id: number;
+  id: string | number;
   name: string;
-  brand: string;
+  merchant_id?: string;
+  merchantId?: string;
+  category_top?: string;
   category: string;
+  gender?: string;
   price: number;
+  mrp?: number;
+  description?: string;
+  image_url?: string;
+  imgs?: string[];
+  images?: Array<{ url: string; publicId?: string; optimizedUrl?: string }>;
+  status?: 'active' | 'draft' | 'out_of_stock' | 'inactive';
+  is_sponsored?: boolean;
+  size_stock?: { size: string; stock: number }[];
+  estimated_delivery_days?: number;
+  stock?: number;
+  tags?: string[];
+  colors?: string[];
+  created_at?: string;
+  updated_at?: string;
+  // Legacy mock properties (optional)
+  brand?: string;
   oldPrice?: number;
   discount?: number;
-  rating: number;
-  reviews: number;
-  sizes: string[];
-  colors: string[];
-  tags: string[];
-  desc: string;
-  features: string[];
-  imgs: string[];
+  rating?: number;
+  reviews?: number;
+  sizes?: string[];
+  desc?: string;
+  features?: string[];
 };
 
 export type CartItem = {
-  productId: number;
+  productId: string | number;
   size: string;
   quantity: number;
   price: number;
 };
 
+export type OrderItem = {
+  id?: string;
+  product_id: string | number;
+  productId?: string | number;
+  quantity: number;
+  price: number;
+  product_name?: string;
+};
+
 export type WishlistItem = {
-  productId: number;
+  productId: string | number;
 };
 
 export type CheckoutData = {
@@ -60,14 +85,20 @@ export type MerchantProduct = Product & {
 
 export type Order = {
   id: string;
+  merchantId?: string;
   userId: string;
-  userName: string;
-  userEmail: string;
-  items: CartItem[];
-  totalAmount: number;
+  userName?: string;
+  userEmail?: string;
+  items: OrderItem[];
+  total_amount?: number;
+  totalAmount?: number;
   status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
-  createdAt: string;
-  shippingAddress: CheckoutData;
+  created_at?: string;
+  createdAt?: string;
+  shipping_address?: CheckoutData;
+  shippingAddress?: CheckoutData;
+  payment_method?: string;
+  payment_id?: string;
   notes?: string;
 };
 

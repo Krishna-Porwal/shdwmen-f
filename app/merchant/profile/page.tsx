@@ -21,7 +21,7 @@ export default function MerchantProfile() {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      router.push('/merchant/login');
+      router.push('/merchant-login');
       return;
     }
 

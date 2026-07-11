@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useSession } from '@clerk/nextjs';
 import Image from 'next/image';
+import { API_BASE_URL } from '@/lib/api.config';
 
 interface ImageUploadProps {
   onImagesSelected: (images: string[]) => void;
@@ -9,40 +11,109 @@ interface ImageUploadProps {
   existingImages?: string[];
 }
 
+const areImageListsEqual = (a: string[], b: string[]) => {
+  if (a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+};
+
 export default function ImageUpload({
   onImagesSelected,
   maxImages = 5,
-  existingImages = [],
+  existingImages,
 }: ImageUploadProps) {
-  const [images, setImages] = useState<string[]>(existingImages);
+  const [images, setImages] = useState<string[]>(existingImages ?? []);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { session } = useSession();
+
+  useEffect(() => {
+    if (existingImages !== undefined && !areImageListsEqual(existingImages, images)) {
+      setImages(existingImages);
+    }
+  }, [existingImages, images]);
+
+  useEffect(() => {
+    onImagesSelected(images);
+  }, [images, onImagesSelected]);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files) return;
+    // Upload files to backend which proxies to Cloudinary, then use returned URLs
+    (async () => {
+      const apiBase = API_BASE_URL;
+      console.log('[ImageUpload] API base:', apiBase);
+      const clerkToken = await session?.getToken?.().catch(() => null);
+      const merchantToken = typeof window !== 'undefined' ? localStorage.getItem('merchant_token') : null;
+      const fallbackToken = merchantToken || clerkToken || (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null);
 
-    const newImages = [...images];
+      const filesArr = Array.from(files).slice(0, Math.max(0, maxImages - images.length));
+      if (filesArr.length === 0) return;
 
-    Array.from(files).forEach((file) => {
-      if (newImages.length >= maxImages) return;
+      try {
+        const formData = new FormData();
+        filesArr.forEach((f) => formData.append('images', f));
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        if (e.target?.result) {
-          const base64String = e.target.result as string;
-          newImages.push(base64String);
-          setImages([...newImages]);
-          onImagesSelected([...newImages]);
+        const headers: Record<string, string> = {};
+        if (fallbackToken) {
+          headers.Authorization = `Bearer ${fallbackToken}`;
         }
-      };
-      reader.readAsDataURL(file);
-    });
+
+        const resp = await fetch(`${apiBase}/upload/images`, {
+          method: 'POST',
+          headers,
+          body: formData,
+        });
+
+        if (!resp.ok) {
+          const responseText = await resp.text().catch(() => 'Unable to read response body');
+          console.error('[ImageUpload] upload failed', resp.status, resp.statusText, responseText);
+          Array.from(files).forEach((file) => {
+            if (images.length >= maxImages) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              if (e.target?.result) {
+                const base64String = e.target.result as string;
+                setImages((prev) => {
+                  const next = [...prev, base64String].slice(0, maxImages);
+                  return next;
+                });
+              }
+            };
+            reader.readAsDataURL(file);
+          });
+          return;
+        }
+
+        const data = await resp.json();
+        const uploaded = Array.isArray(data.images) ? data.images.map((i: any) => i.url || i.optimizedUrl) : [];
+        setImages((prev) => {
+          const next = [...prev, ...uploaded].slice(0, maxImages);
+          return next;
+        });
+      } catch (err) {
+        console.error('Upload error', err);
+        // fallback to base64 previews
+        Array.from(files).forEach((file) => {
+          if (images.length >= maxImages) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            if (e.target?.result) {
+              const base64String = e.target.result as string;
+              setImages((prev) => {
+                const next = [...prev, base64String].slice(0, maxImages);
+                return next;
+              });
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+    })();
   };
 
   const handleRemoveImage = (index: number) => {
     const updatedImages = images.filter((_, i) => i !== index);
     setImages(updatedImages);
-    onImagesSelected(updatedImages);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -102,6 +173,7 @@ export default function ImageUpload({
                   src={image}
                   alt={`Product image ${index + 1}`}
                   fill
+                  sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   className="object-cover"
                 />
               </div>

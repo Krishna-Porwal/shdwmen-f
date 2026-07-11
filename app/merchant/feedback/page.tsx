@@ -16,7 +16,7 @@ export default function MerchantFeedback() {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      router.push('/merchant/login');
+      router.push('/merchant-login');
     }
   }, [isLoggedIn, router]);
 

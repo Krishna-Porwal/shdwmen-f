@@ -13,21 +13,40 @@ interface Store {
   toasts: Toast[];
   
   addToCart: (item: CartItem) => void;
-  removeFromCart: (productId: number, size: string) => void;
-  updateCartQuantity: (productId: number, size: string, quantity: number) => void;
+  removeFromCart: (productId: string | number, size: string) => void;
+  updateCartQuantity: (productId: string | number, size: string, quantity: number) => void;
   clearCart: () => void;
   
-  addToWishlist: (productId: number) => void;
-  removeFromWishlist: (productId: number) => void;
-  isInWishlist: (productId: number) => boolean;
+  addToWishlist: (productId: string | number) => void;
+  removeFromWishlist: (productId: string | number) => void;
+  isInWishlist: (productId: string | number) => boolean;
   clearWishlist: () => void;
   
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   removeToast: (id: string) => void;
 }
 
+function loadCart(): CartItem[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = localStorage.getItem('shdwmen_cart');
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistCart(cart: CartItem[]) {
+  try {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem('shdwmen_cart', JSON.stringify(cart));
+  } catch (e) {
+    // ignore
+  }
+}
+
 export const useStore = create<Store>((set, get) => ({
-  cart: [],
+  cart: loadCart(),
   wishlist: [],
   toasts: [],
   
@@ -36,38 +55,46 @@ export const useStore = create<Store>((set, get) => ({
       const existing = state.cart.find(
         (c) => c.productId === item.productId && c.size === item.size
       );
-      if (existing) {
-        return {
-          cart: state.cart.map((c) =>
+      const newCart = existing
+        ? state.cart.map((c) =>
             c.productId === item.productId && c.size === item.size
               ? { ...c, quantity: c.quantity + item.quantity }
               : c
-          ),
-        };
-      }
-      return { cart: [...state.cart, item] };
+          )
+        : [...state.cart, item];
+      persistCart(newCart);
+      return { cart: newCart };
     });
   },
   
   removeFromCart: (productId, size) => {
-    set((state) => ({
-      cart: state.cart.filter(
+    set((state) => {
+      const newCart = state.cart.filter(
         (c) => !(c.productId === productId && c.size === size)
-      ),
-    }));
+      );
+      persistCart(newCart);
+      return { cart: newCart };
+    });
   },
   
   updateCartQuantity: (productId, size, quantity) => {
-    set((state) => ({
-      cart: state.cart.map((c) =>
+    set((state) => {
+      const newCart = state.cart.map((c) =>
         c.productId === productId && c.size === size
           ? { ...c, quantity: Math.max(1, quantity) }
           : c
-      ),
-    }));
+      );
+      persistCart(newCart);
+      return { cart: newCart };
+    });
   },
   
-  clearCart: () => set({ cart: [] }),
+  clearCart: () => {
+    set(() => {
+      persistCart([]);
+      return { cart: [] };
+    });
+  },
   
   addToWishlist: (productId) => {
     set((state) => {
@@ -138,6 +165,8 @@ interface OrderStore {
   addOrder: (order: Order) => void;
   updateOrderStatus: (orderId: string, status: Order['status']) => void;
   getOrdersByMerchant: (merchantId: string) => Order[];
+  getOrdersByUser: (userId: string) => Order[];
+  cancelOrder: (orderId: string) => void;
   
   addReview: (review: ProductReview) => void;
   getReviewsByProduct: (productId: number) => ProductReview[];
@@ -165,8 +194,19 @@ export const useOrderStore = create<OrderStore>((set, get) => ({
     })),
   
   getOrdersByMerchant: (merchantId) => {
-    return get().orders;
+    return get().orders.filter((order) => order.merchantId === merchantId);
   },
+  
+  getOrdersByUser: (userId) => {
+    return get().orders.filter((order) => order.userId === userId);
+  },
+  
+  cancelOrder: (orderId) =>
+    set((state) => ({
+      orders: state.orders.map((order) =>
+        order.id === orderId ? { ...order, status: 'cancelled' } : order
+      ),
+    })),
   
   addReview: (review) =>
     set((state) => ({ reviews: [...state.reviews, review] })),

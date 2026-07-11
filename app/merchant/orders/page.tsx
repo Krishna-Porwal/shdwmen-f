@@ -1,35 +1,123 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMerchantStore } from '@/store';
-import { useOrderStore } from '@/store';
 import { useRouter } from 'next/navigation';
+import { useSession } from '@clerk/nextjs';
+import { API_BASE_URL } from '@/lib/api.config';
+import type { Order } from '@/types';
 
 export default function MerchantOrders() {
   const { merchant, isLoggedIn } = useMerchantStore();
-  const { orders, updateOrderStatus } = useOrderStore();
+  const { session } = useSession();
   const router = useRouter();
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) {
-      router.push('/merchant/login');
+      router.push('/merchant-login');
+      return;
     }
-  }, [isLoggedIn, router]);
+
+    const fetchOrders = async () => {
+      setLoading(true);
+      try {
+        const token = await session?.getToken();
+        if (!token) {
+          throw new Error('Authentication required');
+        }
+
+        const response = await fetch(`${API_BASE_URL}/merchant/orders`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to load orders');
+        }
+
+        const data = await response.json();
+        setOrders(
+          Array.isArray(data)
+            ? data.map((order: any) => ({
+                id: order.id,
+                merchantId: merchant?.id,
+                userId: order.user_id || '',
+                userName: order.customer_name || '',
+                userEmail: order.customer_email || '',
+                items: order.items || [],
+                totalAmount: Number(order.total_amount || 0),
+                status: order.status as Order['status'],
+                createdAt: order.created_at,
+                shippingAddress: order.shipping_address || {
+                  firstName: '',
+                  lastName: '',
+                  email: '',
+                  phone: '',
+                  address: '',
+                  city: '',
+                  state: '',
+                  pinCode: '',
+                  paymentMethod: '',
+                },
+              }))
+            : []
+        );
+      } catch (err) {
+        console.error('Failed to load merchant orders:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, [isLoggedIn, router, session, merchant]);
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
       order.id.includes(searchTerm) ||
-      order.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.userEmail.toLowerCase().includes(searchTerm.toLowerCase());
+      (order.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (order.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || order.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
-  const handleStatusChange = (orderId: string, newStatus: string) => {
-    updateOrderStatus(orderId, newStatus as any);
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    try {
+      const token = await session?.getToken();
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/orders/${orderId}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: newStatus }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update order status');
+      }
+
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === orderId ? { ...order, status: newStatus as Order['status'] } : order
+        )
+      );
+    } catch (err) {
+      console.error('Failed to update order status:', err);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -57,10 +145,9 @@ export default function MerchantOrders() {
         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-accent mb-2">
           Orders
         </h1>
-        <p className="text-gray-400">Manage customer orders and shipments</p>
+        <p className="text-gray-400">Manage customer orders and dispatch them as they move through the flow.</p>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4 mb-8">
         <input
           type="text"
@@ -83,13 +170,13 @@ export default function MerchantOrders() {
         </select>
       </div>
 
-      {/* Orders Table */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-gray-800">
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Order ID</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Customer</th>
+              <th className="text-left py-4 px-4 text-gray-400 font-semibold">Delivery</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Amount</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Status</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Date</th>
@@ -109,7 +196,12 @@ export default function MerchantOrders() {
                       <p className="text-gray-400 text-xs">{order.userEmail}</p>
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-white font-semibold">₹{order.totalAmount}</td>
+                  <td className="py-4 px-4 text-gray-300 text-sm space-y-1">
+                    <p>{order.shippingAddress?.address || 'No address'}</p>
+                    <p>{order.shippingAddress?.city}, {order.shippingAddress?.state}</p>
+                    <p>{order.shippingAddress?.phone}</p>
+                  </td>
+                  <td className="py-4 px-4 text-white font-semibold">₹{(order.totalAmount || order.total_amount || 0).toLocaleString('en-IN')}</td>
                   <td className="py-4 px-4">
                     <select
                       value={order.status}
@@ -123,9 +215,7 @@ export default function MerchantOrders() {
                       <option value="cancelled">Cancelled</option>
                     </select>
                   </td>
-                  <td className="py-4 px-4 text-gray-400 text-sm">
-                    {new Date(order.createdAt).toLocaleDateString()}
-                  </td>
+                  <td className="py-4 px-4 text-gray-400 text-sm">{new Date(order.createdAt || order.created_at || '').toLocaleDateString()}</td>
                   <td className="py-4 px-4">
                     <Link
                       href={`/merchant/orders/${order.id}`}
@@ -147,7 +237,6 @@ export default function MerchantOrders() {
         </table>
       </div>
 
-      {/* Order Statistics */}
       {orders.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-10">
           <div className="bg-gray-900 border border-gray-800 rounded p-4 text-center">

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useMerchantStore } from '@/store';
 import { useEffect } from 'react';
 
@@ -10,23 +10,47 @@ export default function MerchantLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { merchant, isLoggedIn, logout } = useMerchantStore();
+  const { merchant, isLoggedIn, login, logout } = useMerchantStore();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && !isLoggedIn && !window.location.pathname.includes('/merchant/login') && !window.location.pathname.includes('/merchant/signup')) {
-      const storedMerchant = localStorage.getItem('merchant');
-      if (!storedMerchant) {
-        router.push('/merchant/login');
+    if (typeof window === 'undefined') return;
+
+    if (isLoggedIn) return;
+    if (window.location.pathname.includes('/merchant/login') || window.location.pathname.includes('/merchant/signup') || window.location.pathname.includes('/merchant-login')) return;
+
+    const storedMerchant = localStorage.getItem('merchant');
+    if (storedMerchant) {
+      try {
+        const parsedMerchant = JSON.parse(storedMerchant);
+        if (parsedMerchant && parsedMerchant.id) {
+          login(parsedMerchant);
+          return;
+        }
+      } catch (error) {
+        localStorage.removeItem('merchant');
       }
     }
-  }, [isLoggedIn, router]);
+
+    router.push('/merchant-login');
+  }, [isLoggedIn, login, router]);
 
   const handleLogout = () => {
     logout();
     localStorage.removeItem('merchant');
-    router.push('/merchant/login');
+    router.push('/merchant-login');
   };
+
+  const isMerchantPage = pathname?.startsWith('/merchant/') && !pathname?.startsWith('/merchant/login') && !pathname?.startsWith('/merchant/signup');
+  const showBackButton = isMerchantPage && pathname !== '/merchant/dashboard';
+
+  const backLink = (() => {
+    if (!pathname) return '/merchant/dashboard';
+    if (pathname.startsWith('/merchant/products/new')) return '/merchant/products';
+    if (pathname.startsWith('/merchant/products/') && pathname !== '/merchant/products') return '/merchant/products';
+    return '/merchant/dashboard';
+  })();
 
   return (
     <div className="min-h-screen bg-black">
@@ -72,9 +96,7 @@ export default function MerchantLayout({
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <div className="text-sm text-gray-400">
-                {merchant?.shopName}
-              </div>
+              <div className="text-sm text-gray-400">{merchant?.shopName}</div>
               <button
                 onClick={handleLogout}
                 className="px-4 py-2 border border-accent text-accent hover:bg-accent/10 transition-colors text-sm"
@@ -85,7 +107,19 @@ export default function MerchantLayout({
           </div>
         </nav>
       )}
-      <div className={isLoggedIn ? 'pt-20' : ''}>
+      {isLoggedIn && showBackButton && (
+        <div className="fixed top-16 left-0 w-full bg-gray-950 border-b border-gray-800 z-40">
+          <div className="max-w-7xl mx-auto px-10 py-3">
+            <Link
+              href={backLink}
+              className="inline-flex items-center gap-2 text-sm text-gray-300 hover:text-white"
+            >
+              ← Back to {backLink === '/merchant/dashboard' ? 'Dashboard' : 'Products'}
+            </Link>
+          </div>
+        </div>
+      )}
+      <div className={isLoggedIn ? (showBackButton ? 'pt-28' : 'pt-20') : ''}>
         {children}
       </div>
     </div>

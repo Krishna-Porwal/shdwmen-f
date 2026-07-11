@@ -3,29 +3,44 @@
 import ProductCard from '@/components/ProductCard';
 import HeroCanvas from '@/components/HeroCanvas';
 import Card3D from '@/components/Card3D';
-import { PRODUCTS, getRandomProducts } from '@/lib/products';
+import { getRandomProducts } from '@/lib/products';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useStore } from '@/store';
+import type { Product } from '@/types';
+import { API_BASE_URL } from '@/lib/api.config';
 
 export default function Home() {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const [trendingProducts, setTrendingProducts] = useState(PRODUCTS.slice(0, 4));
-  const [newArrivals, setNewArrivals] = useState(PRODUCTS.slice(0, 6));
+  const [trendingProducts, setTrendingProducts] = useState<Product[]>([]);
+  const [newArrivals, setNewArrivals] = useState<Product[]>([]);
+  const [saleProducts, setSaleProducts] = useState<Product[]>([]);
   const [timer, setTimer] = useState({ h: '08', m: '24', s: '00' });
-  const { addToCart, addToWishlist } = useStore();
 
   useEffect(() => {
-    setMounted(true);
+    const fetchProducts = async () => {
+      const products = await getRandomProducts(10);
+      setTrendingProducts(products.slice(0, 4));
+      setNewArrivals(products.slice(0, 6));
+    };
 
-    // Pre-populate cart and wishlist with sample data
-    addToCart({ productId: 1, size: 'M', quantity: 1, price: 1299 });
-    addToCart({ productId: 4, size: 'L', quantity: 2, price: 4999 });
-    addToWishlist(2);
-    addToWishlist(5);
+    fetchProducts();
 
-    // Start countdown timer
+    // Fetch sale products (products tagged 'sale' and where oldPrice > price)
+    const fetchSaleProducts = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/products`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const all = Array.isArray(data) ? data : data?.products || [];
+        const sales = all.filter((p: any) => Array.isArray(p.tags) && p.tags.includes('sale') && p.oldPrice && p.price && p.oldPrice > p.price);
+        setSaleProducts(sales.slice(0, 6));
+      } catch (err) {
+        console.error('Failed to fetch sale products', err);
+      }
+    };
+
+    fetchSaleProducts();
+
     const endTime = Date.now() + (8 * 3600 + 24 * 60) * 1000;
     const interval = setInterval(() => {
       const diff = Math.max(0, endTime - Date.now());
@@ -40,7 +55,7 @@ export default function Home() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [addToCart, addToWishlist]);
+  }, []);
 
   return (
     <div className="w-full">
@@ -112,13 +127,13 @@ export default function Home() {
           </div>
           <div className="categories-grid">
             {[
-              { title: 'MEN', count: '142 Products', bg: 'from-slate-900 to-blue-900' },
-              { title: 'WOMEN', count: '98 Products', bg: 'from-purple-900 to-purple-700' },
-              { title: 'NEW IN', count: '36 Products', bg: 'from-green-900 to-green-700' },
+              { title: 'MENS FORMAL', count: '58 Products', bg: 'from-slate-900 to-blue-900', tag: 'formal' },
+              { title: 'MENS CASUAL', count: '84 Products', bg: 'from-amber-900 to-amber-700', tag: 'casual' },
+              { title: 'NEW IN', count: '36 Products', bg: 'from-green-900 to-green-700', tag: 'new' },
             ].map((cat, i) => (
               <Card3D key={i} intensity={14}>
                 <div
-                  onClick={() => router.push('/shop')}
+                  onClick={() => router.push(`/shop?category=${cat.tag}`)}
                   className={`relative aspect-[3/4] rounded-lg overflow-hidden bg-gradient-to-br ${cat.bg} cursor-pointer group`}
                 >
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-black/20 flex flex-col justify-end p-8">
@@ -175,45 +190,45 @@ export default function Home() {
               </defs>
               <rect width="100%" height="100%" fill="url(#g)" />
             </svg>
-            <div className="relative z-10">
-              <p className="text-xs font-bold uppercase text-accent mb-3" style={{ letterSpacing: '0.35em' }}>
-                Limited Time Drop
-              </p>
-              <h2 className="font-display text-5xl text-white uppercase leading-tight mb-4" style={{ letterSpacing: '0.04em' }}>
-                UP TO
-                <br />
-                <span className="text-accent">50% OFF</span>
-                <br />
-                SHADOW SALE
-              </h2>
-              <p className="text-base text-white/50 mt-4 max-w-sm leading-relaxed">
-                Exclusive discounts on our most coveted pieces. The shadows don't last forever.
-              </p>
-              <div className="flex gap-6 mt-8 mb-8 items-center">
-                {[
-                  { num: timer.h, label: 'Hours' },
-                  { num: timer.m, label: 'Minutes' },
-                  { num: timer.s, label: 'Seconds' },
-                ].map((item, i) => (
-                  <div key={i}>
-                    <div className="font-display text-5xl text-white" style={{ letterSpacing: '0.04em' }}>
-                      {item.num}
+            <div className="relative z-10 w-full flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+              <div className="flex-1">
+                <p className="text-xs font-bold uppercase text-accent mb-3" style={{ letterSpacing: '0.35em' }}>
+                  Limited Time Drop
+                </p>
+                <h2 className="font-display text-4xl md:text-5xl text-white uppercase leading-tight mb-4" style={{ letterSpacing: '0.04em' }}>
+                  UP TO <span className="text-accent">50% OFF</span>
+                </h2>
+                <p className="text-base text-white/50 mt-4 max-w-sm leading-relaxed">
+                  Exclusive discounts on our most coveted pieces. The shadows don't last forever.
+                </p>
+                <div className="flex gap-6 mt-8 mb-8 items-center">
+                  {[{ num: timer.h, label: 'Hours' }, { num: timer.m, label: 'Minutes' }, { num: timer.s, label: 'Seconds' }].map((item, i) => (
+                    <div key={i}>
+                      <div className="font-display text-3xl md:text-5xl text-white" style={{ letterSpacing: '0.04em' }}>
+                        {item.num}
+                      </div>
+                      <div className="text-xs font-bold uppercase text-gray-400 mt-1" style={{ letterSpacing: '0.2em' }}>
+                        {item.label}
+                      </div>
                     </div>
-                    <div className="text-xs font-bold uppercase text-gray-400 mt-1" style={{ letterSpacing: '0.2em' }}>
-                      {item.label}
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <button onClick={() => router.push('/shop')} className="btn btn-primary btn-lg">Grab The Deal</button>
               </div>
-              <button
-                onClick={() => router.push('/shop')}
-                className="btn btn-primary btn-lg"
-              >
-                Grab The Deal
-              </button>
-            </div>
-            <div className="absolute -right-12 top-1/2 transform -translate-y-1/2 font-display text-9xl text-white/[0.025] uppercase pointer-events-none whitespace-nowrap" style={{ letterSpacing: '0.05em' }}>
-              SALE
+
+              <div className="flex-1">
+                {saleProducts.length > 0 ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    {saleProducts.map((p) => (
+                      <div key={p.id} className="bg-gray-900 p-2 rounded">
+                        <ProductCard product={p} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-gray-400">No sale items available right now.</div>
+                )}
+              </div>
             </div>
           </div>
         </div>

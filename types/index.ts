@@ -65,6 +65,9 @@ export type CheckoutData = {
   city: string;
   state: string;
   pinCode: string;
+  // Convenience fields used across the app
+  name?: string;
+  fullName?: string;
   paymentMethod: 'cod' | 'upi' | 'card' | 'nb';
 };
 
@@ -91,9 +94,16 @@ export type Order = {
   id: string;
   merchantId?: string;
   seller_name?: string;
-  userId: string;
+  userId?: string;
   userName?: string;
   userEmail?: string;
+  // Added for merchant views: backend may return a customer account object and shipping details
+  customerAccount?: {
+    id?: string;
+    name?: string;
+    email?: string;
+  } | null;
+  shippingDetails?: Partial<CheckoutData> | null;
   items: OrderItem[];
   total_amount?: number;
   totalAmount?: number;

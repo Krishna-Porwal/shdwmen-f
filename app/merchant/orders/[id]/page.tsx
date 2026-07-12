@@ -48,16 +48,14 @@ export default function MerchantOrderDetailPage() {
         setOrder({
           id: data.id,
           merchantId: data.merchant_id || data.merchantId || '',
-          userId: data.user_id || '',
-          userName: data.customer_name || '',
-          userEmail: data.customer_email || '',
+          userId: data.user_id || data.customer_account?.id || '',
+          customerAccount: data.customer_account || { id: data.user_id || '', name: data.customer_name || '', email: data.customer_email || '' },
           items: data.items || [],
           totalAmount: Number(data.total_amount || 0),
           status: data.status,
           createdAt: data.created_at,
-          shippingAddress: data.shipping_address || {
-            firstName: '',
-            lastName: '',
+          shippingAddress: data.shipping_details || data.shipping_address || {
+            name: '',
             email: '',
             phone: '',
             address: '',
@@ -128,12 +126,13 @@ export default function MerchantOrderDetailPage() {
           <h2 className="text-xl font-semibold text-white mb-4">Customer & Shipping</h2>
           <div className="space-y-3 text-sm text-gray-300">
             <div>
-              <p className="text-gray-400">Customer</p>
-              <p>{order.userName}</p>
-              <p className="text-xs text-gray-500">{order.userEmail}</p>
+              <p className="text-gray-400">Customer Account</p>
+              <p>{order.customerAccount?.name || order.customerAccount?.id}</p>
+              <p className="text-xs text-gray-500">{order.customerAccount?.email}</p>
             </div>
             <div>
-              <p className="text-gray-400">Shipping Address</p>
+              <p className="text-gray-400">Shipping Details</p>
+              <p>{order.shippingAddress?.name || ''}</p>
               <p>{order.shippingAddress?.address}</p>
               <p>{order.shippingAddress?.city}, {order.shippingAddress?.state} {order.shippingAddress?.pinCode}</p>
               <p>{order.shippingAddress?.phone}</p>
@@ -167,8 +166,8 @@ export default function MerchantOrderDetailPage() {
       <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
         <h2 className="text-xl font-semibold text-white mb-4">Items</h2>
         <div className="space-y-4">
-          {order.items.map((item) => (
-            <div key={`${item.product_id || item.productId}-${item.quantity}`} className="rounded-2xl border border-gray-800 p-4 bg-black/30">
+          {order.items.map((item, idx) => (
+            <div key={item.id || `${item.product_id || item.productId}-${idx}`} className="rounded-2xl border border-gray-800 p-4 bg-black/30">
               <div className="flex flex-col sm:flex-row sm:justify-between gap-3">
                 <div>
                   <p className="text-white font-semibold">{item.product_name || `Product ${item.product_id || item.productId}`}</p>

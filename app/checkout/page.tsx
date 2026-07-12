@@ -106,8 +106,8 @@ function CheckoutContent() {
     try {
       const clerkToken = await session?.getToken?.().catch(() => null);
       const storedToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const merchantToken = typeof window !== 'undefined' ? localStorage.getItem('merchant_token') : null;
-      const token = clerkToken || storedToken || merchantToken;
+      // Do NOT use merchant_token when placing customer orders. Prefer Clerk token or stored auth token.
+      const token = clerkToken || storedToken;
       if (!token) {
         throw new Error('Authentication required');
       }

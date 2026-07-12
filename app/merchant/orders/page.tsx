@@ -47,26 +47,15 @@ export default function MerchantOrders() {
             ? data.map((order: any) => ({
                 id: order.id,
                 merchantId: merchant?.id,
-                userId: order.user_id || '',
-                userName: order.customer_name || '',
-                userEmail: order.customer_email || '',
+                // customer account (user) and shipping details provided by backend
+                customerAccount: order.customer_account || { id: order.user_id || '', name: order.customer_name || '', email: order.customer_email || '' },
+                shippingDetails: order.shipping_details || order.shipping_address || order.address_snapshot || {},
                 items: order.items || [],
                 totalAmount: Number(order.total_amount || 0),
                 status: order.status as Order['status'],
                 payment_method: order.payment_method || 'cod',
                 createdAt: order.created_at,
                 created_at: order.created_at,
-                shippingAddress: order.shipping_address || {
-                  firstName: '',
-                  lastName: '',
-                  email: '',
-                  phone: '',
-                  address: '',
-                  city: '',
-                  state: '',
-                  pinCode: '',
-                  paymentMethod: '',
-                },
               }))
             : []
         );
@@ -229,8 +218,9 @@ export default function MerchantOrders() {
                   </td>
                   <td className="py-4 px-4">
                     <div>
-                      <p className="text-white font-medium">{order.userName}</p>
-                      <p className="text-gray-400 text-xs">{order.userEmail}</p>
+                      <p className="text-white font-medium">{order.customerAccount?.name || order.customerAccount?.id || 'Customer'}</p>
+                      <p className="text-gray-400 text-xs">{order.customerAccount?.email || ''}</p>
+                      <p className="text-sm text-gray-500 mt-1">Ship to: {order.shippingDetails?.name || order.shippingDetails?.fullName || ''}</p>
                     </div>
                   </td>
                   <td className="py-4 px-4 text-gray-300 text-sm">

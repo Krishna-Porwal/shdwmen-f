@@ -136,11 +136,11 @@ function OrdersContent({ userId }: { userId: string }) {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-right w-full lg:w-auto">
                     <div>
                       <p className="text-xs text-gray-400 uppercase tracking-[0.18em]">Placed</p>
-                      <p className="font-semibold">{new Date(order.createdAt || order.created_at || '').toLocaleDateString()}</p>
+                      <p className="font-semibold">{new Date(order.createdAt || order.created_at || '').toLocaleDateString('en-IN')}</p>
                     </div>
                     <div>
                       <p className="text-xs text-gray-400 uppercase tracking-[0.18em]">Delivery</p>
-                      <p className="font-semibold">{deliveryDate ? new Date(deliveryDate).toLocaleDateString() : 'Pending'}</p>
+                      <p className="font-semibold">{deliveryDate ? new Date(deliveryDate).toLocaleDateString('en-IN') : 'Pending'}</p>
                     </div>
                     <div>
                       <p className="text-xs text-gray-400 uppercase tracking-[0.18em]">Payment</p>
@@ -154,8 +154,8 @@ function OrdersContent({ userId }: { userId: string }) {
                 </div>
 
                 <div className="space-y-4 mb-6">
-                  {(order.items || []).map((item) => (
-                    <div key={`${item.product_id}-${item.id || item.quantity}`} className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-gray-200 bg-white p-4">
+                  {(order.items || []).map((item, idx) => (
+                    <div key={`${order.id}-${item.product_id}-${item.id || item.quantity}-${idx}`} className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-gray-200 bg-white p-4">
                       <div className="w-full sm:w-24 h-32 sm:h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                         {item.product_image ? (
                           <img src={item.product_image} alt={item.product_name || 'Product'} className="w-full h-full object-cover" />
@@ -269,7 +269,12 @@ function OrdersContent({ userId }: { userId: string }) {
 export default function OrdersPage() {
   const { user, isLoaded } = useUser();
 
-  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center">Loading...</div>;
+  if (!isLoaded)
+    return (
+      <div className="w-full pt-[72px] min-h-screen bg-white flex items-center justify-center">
+        <p className="text-xl text-gray-600">Loading orders...</p>
+      </div>
+    );
   if (!user) return <RedirectToSignIn />;
 
   return <OrdersContent userId={user.id} />;

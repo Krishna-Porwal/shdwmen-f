@@ -98,7 +98,11 @@ export function useCheckout() {
           body: JSON.stringify({
             items,
             shipping_address: shippingAddress,
-            payment_method: 'cod',
+            paymentMethod: 'COD',
+            paymentStatus: 'PENDING',
+            paymentId: null,
+            razorpayOrderId: null,
+            razorpaySignature: null,
           }),
         }
       );

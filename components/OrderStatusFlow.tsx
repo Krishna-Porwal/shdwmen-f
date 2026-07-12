@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+export type OrderStatus = 'pending' | 'confirmed' | 'packed' | 'dispatched' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
 
 interface OrderStatusFlowProps {
   status: OrderStatus;
@@ -11,17 +11,25 @@ interface OrderStatusFlowProps {
 const statusConfig: Record<OrderStatus, { label: string; color: string; icon: string }> = {
   pending: { label: 'Pending', color: 'bg-yellow-500', icon: '⏱️' },
   confirmed: { label: 'Confirmed', color: 'bg-blue-500', icon: '✓' },
-  shipped: { label: 'Shipped', color: 'bg-purple-500', icon: '📦' },
+  packed: { label: 'Packed', color: 'bg-indigo-500', icon: '📦' },
+  dispatched: { label: 'Dispatched', color: 'bg-purple-500', icon: '🚚' },
+  out_for_delivery: { label: 'Out for delivery', color: 'bg-fuchsia-500', icon: '🛵' },
   delivered: { label: 'Delivered', color: 'bg-green-500', icon: '✓✓' },
   cancelled: { label: 'Cancelled', color: 'bg-red-500', icon: '✕' },
+  returned: { label: 'Returned', color: 'bg-orange-500', icon: '↩' },
+  refunded: { label: 'Refunded', color: 'bg-emerald-600', icon: '₹' },
 };
 
 const statusFlow: Record<OrderStatus, { nextStatus?: OrderStatus; canCancel: boolean }> = {
   pending: { nextStatus: 'confirmed', canCancel: true },
-  confirmed: { nextStatus: 'shipped', canCancel: true },
-  shipped: { nextStatus: 'delivered', canCancel: false },
+  confirmed: { nextStatus: 'packed', canCancel: true },
+  packed: { nextStatus: 'dispatched', canCancel: true },
+  dispatched: { nextStatus: 'out_for_delivery', canCancel: false },
+  out_for_delivery: { nextStatus: 'delivered', canCancel: false },
   delivered: { nextStatus: undefined, canCancel: false },
   cancelled: { nextStatus: undefined, canCancel: false },
+  returned: { nextStatus: 'refunded', canCancel: false },
+  refunded: { nextStatus: undefined, canCancel: false },
 };
 
 export default function OrderStatusFlow({
@@ -29,7 +37,7 @@ export default function OrderStatusFlow({
   onStatusChange,
   showActions = true,
 }: OrderStatusFlowProps) {
-  const statuses: OrderStatus[] = ['pending', 'confirmed', 'shipped', 'delivered'];
+  const statuses: OrderStatus[] = ['pending', 'confirmed', 'packed', 'dispatched', 'out_for_delivery', 'delivered'];
   const currentIndex = statuses.indexOf(status);
 
   const handleStatusChange = (newStatus: OrderStatus) => {
@@ -114,15 +122,39 @@ export default function OrderStatusFlow({
           </p>
         )}
 
-        {status === 'shipped' && (
+        {status === 'packed' && (
           <p className="text-sm text-gray-600">
-            Your order is on its way. Track your package in the merchant dashboard.
+            Your order has been packed and is ready for handoff.
+          </p>
+        )}
+
+        {status === 'dispatched' && (
+          <p className="text-sm text-gray-600">
+            Your order is on the road and heading toward the destination.
+          </p>
+        )}
+
+        {status === 'out_for_delivery' && (
+          <p className="text-sm text-gray-600">
+            Your order is out for delivery and should arrive soon.
           </p>
         )}
 
         {status === 'delivered' && (
           <p className="text-sm text-gray-600">
             Order delivered successfully! Please verify the package and leave feedback.
+          </p>
+        )}
+
+        {status === 'returned' && (
+          <p className="text-sm text-gray-600">
+            The order was returned. Refund processing will be shown below if applicable.
+          </p>
+        )}
+
+        {status === 'refunded' && (
+          <p className="text-sm text-gray-600">
+            Refund completed successfully.
           </p>
         )}
       </div>

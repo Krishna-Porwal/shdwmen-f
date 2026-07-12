@@ -237,3 +237,20 @@ export async function getMerchantProducts() {
 export async function getMerchantOrders() {
   return apiCall('/merchant/orders');
 }
+
+// Notification endpoints
+export async function getNotifications() {
+  return apiCall('/notifications');
+}
+
+export async function markNotificationRead(id: string | number) {
+  return apiCall(`/notifications/${id}/read`, {
+    method: 'PATCH',
+  });
+}
+
+export async function markAllNotificationsRead() {
+  return apiCall('/notifications/read-all', {
+    method: 'PATCH',
+  });
+}

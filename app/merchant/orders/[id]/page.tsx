@@ -26,7 +26,7 @@ export default function MerchantOrderDetailPage() {
       setError('');
 
       try {
-        const token = await session?.getToken();
+        const token = localStorage.getItem('merchant_token') || (await session?.getToken());
         if (!token) {
           throw new Error('Authentication required');
         }

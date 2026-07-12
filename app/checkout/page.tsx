@@ -51,16 +51,6 @@ function CheckoutContent() {
     };
 
     fetchCartProducts();
-
-    // Load Razorpay script
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    document.body.appendChild(script);
-
-    return () => {
-      document.body.removeChild(script);
-    };
   }, [cart]);
 
   if (cart.length === 0) {
@@ -220,7 +210,11 @@ function CheckoutContent() {
           body: JSON.stringify({
             items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
             shipping_address: addressData,
-            payment_method: 'cod',
+            paymentMethod: 'COD',
+            paymentStatus: 'PENDING',
+            paymentId: null,
+            razorpayOrderId: null,
+            razorpaySignature: null,
           }),
         }
       );
@@ -315,7 +309,11 @@ function CheckoutContent() {
                     className="w-full mt-6 bg-black text-white py-3 px-4 rounded-lg font-semibold hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled={isProcessing}
                   >
-                    {isProcessing ? 'Processing...' : `Complete Payment - ₹${total.toLocaleString('en-IN')}`}
+                    {isProcessing
+                      ? 'Processing...'
+                      : paymentMethod === 'cod'
+                        ? `Place Order - ₹${total.toLocaleString('en-IN')}`
+                        : `Complete Payment - ₹${total.toLocaleString('en-IN')}`}
                   </button>
                 </div>
               </div>

@@ -46,6 +46,10 @@ export type OrderItem = {
   quantity: number;
   price: number;
   product_name?: string;
+  product_image?: string;
+  size?: string | null;
+  color?: string | null;
+  snapshot?: Record<string, unknown>;
 };
 
 export type WishlistItem = {
@@ -86,19 +90,60 @@ export type MerchantProduct = Product & {
 export type Order = {
   id: string;
   merchantId?: string;
+  seller_name?: string;
   userId: string;
   userName?: string;
   userEmail?: string;
   items: OrderItem[];
   total_amount?: number;
   totalAmount?: number;
-  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'packed' | 'dispatched' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
   created_at?: string;
   createdAt?: string;
   shipping_address?: CheckoutData;
   shippingAddress?: CheckoutData;
+  address_snapshot?: {
+    name?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+    email?: string;
+  };
+  order_snapshot?: Array<{
+    product_id: string | number;
+    name: string;
+    price: number;
+    image_url?: string | null;
+    size?: string | null;
+    color?: string | null;
+    quantity: number;
+  }>;
   payment_method?: string;
   payment_id?: string;
+  payment_status?: string;
+  estimated_delivery_date?: string;
+  cancelled_at?: string;
+  delivered_at?: string;
+  refund_id?: string;
+  refund_amount?: number;
+  refund_status?: 'initiated' | 'processing' | 'completed';
+  refund_initiated_at?: string;
+  expected_refund_date?: string;
+  refund_completed_at?: string;
+  status_history?: Array<{
+    id: string;
+    previous_status?: string | null;
+    new_status: string;
+    note?: string | null;
+    changed_by?: string | null;
+    changed_by_role?: string | null;
+    created_at: string;
+  }>;
+  cancelReason?: string | null;
+  cancelReasonType?: string | null;
+  cancelledBy?: string | null;
   notes?: string;
 };
 
@@ -130,4 +175,18 @@ export type MerchantMessage = {
   }>;
   createdAt: string;
   status: 'open' | 'replied' | 'closed';
+};
+
+export type AppNotification = {
+  id: string;
+  user_id: string;
+  actor_id?: string | null;
+  type: string;
+  title: string;
+  message: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  is_read: boolean;
+  read_at?: string | null;
+  created_at: string;
 };

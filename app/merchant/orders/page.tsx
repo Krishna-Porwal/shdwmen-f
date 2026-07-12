@@ -6,6 +6,7 @@ import { useMerchantStore } from '@/store';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@clerk/nextjs';
 import { API_BASE_URL } from '@/lib/api.config';
+import CancelOrderModal from '@/components/CancelOrderModal';
 import type { Order } from '@/types';
 
 export default function MerchantOrders() {
@@ -13,9 +14,11 @@ export default function MerchantOrders() {
   const { session } = useSession();
   const router = useRouter();
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterPayment, setFilterPayment] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+  const [modalOrderId, setModalOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -26,10 +29,7 @@ export default function MerchantOrders() {
     const fetchOrders = async () => {
       setLoading(true);
       try {
-        const token = await session?.getToken();
-        if (!token) {
-          throw new Error('Authentication required');
-        }
+        const token = localStorage.getItem('merchant_token') || (await session?.getToken());
 
         const response = await fetch(`${API_BASE_URL}/merchant/orders`, {
           headers: {
@@ -53,7 +53,9 @@ export default function MerchantOrders() {
                 items: order.items || [],
                 totalAmount: Number(order.total_amount || 0),
                 status: order.status as Order['status'],
+                payment_method: order.payment_method || 'cod',
                 createdAt: order.created_at,
+                created_at: order.created_at,
                 shippingAddress: order.shipping_address || {
                   firstName: '',
                   lastName: '',
@@ -82,29 +84,28 @@ export default function MerchantOrders() {
     const matchesSearch =
       order.id.includes(searchTerm) ||
       (order.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (order.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase());
+      (order.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      JSON.stringify(order.items || []).toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || order.status === filterStatus;
-    return matchesSearch && matchesStatus;
+    const matchesPayment = filterPayment === 'all' || (order.payment_method || 'cod') === filterPayment;
+    return matchesSearch && matchesStatus && matchesPayment;
   });
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     try {
-      const token = await session?.getToken();
+      const token = localStorage.getItem('merchant_token') || (await session?.getToken());
       if (!token) {
         throw new Error('Authentication required');
       }
 
-      const response = await fetch(
-        `${API_BASE_URL}/orders/${orderId}/status`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status: newStatus }),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
 
       if (!response.ok) {
         throw new Error('Failed to update order status');
@@ -126,12 +127,20 @@ export default function MerchantOrders() {
         return 'bg-yellow-900/30 text-yellow-400';
       case 'confirmed':
         return 'bg-blue-900/30 text-blue-400';
-      case 'shipped':
+      case 'packed':
+        return 'bg-indigo-900/30 text-indigo-400';
+      case 'dispatched':
         return 'bg-purple-900/30 text-purple-400';
+      case 'out_for_delivery':
+        return 'bg-fuchsia-900/30 text-fuchsia-400';
       case 'delivered':
         return 'bg-green-900/30 text-green-400';
       case 'cancelled':
         return 'bg-red-900/30 text-red-400';
+      case 'returned':
+        return 'bg-orange-900/30 text-orange-400';
+      case 'refunded':
+        return 'bg-emerald-900/30 text-emerald-400';
       default:
         return 'bg-gray-900/30 text-gray-400';
     }
@@ -151,7 +160,7 @@ export default function MerchantOrders() {
       <div className="flex flex-col sm:flex-row gap-4 mb-8">
         <input
           type="text"
-          placeholder="Search by order ID, customer name, or email..."
+          placeholder="Search by order ID, customer, product, or email..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="flex-1 px-4 py-3 bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-accent transition-colors"
@@ -164,9 +173,22 @@ export default function MerchantOrders() {
           <option value="all">All Orders</option>
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
-          <option value="shipped">Shipped</option>
+          <option value="packed">Packed</option>
+          <option value="dispatched">Dispatched</option>
+          <option value="out_for_delivery">Out for delivery</option>
           <option value="delivered">Delivered</option>
           <option value="cancelled">Cancelled</option>
+          <option value="returned">Returned</option>
+          <option value="refunded">Refunded</option>
+        </select>
+        <select
+          value={filterPayment}
+          onChange={(e) => setFilterPayment(e.target.value)}
+          className="px-4 py-3 bg-gray-900 border border-gray-800 text-white focus:outline-none focus:border-accent transition-colors"
+        >
+          <option value="all">All Payments</option>
+          <option value="cod">COD</option>
+          <option value="razorpay">Online</option>
         </select>
       </div>
 
@@ -175,8 +197,10 @@ export default function MerchantOrders() {
           <thead>
             <tr className="border-b border-gray-800">
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Order ID</th>
+              <th className="text-left py-4 px-4 text-gray-400 font-semibold">Product</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Customer</th>
-              <th className="text-left py-4 px-4 text-gray-400 font-semibold">Delivery</th>
+              <th className="text-left py-4 px-4 text-gray-400 font-semibold">Qty</th>
+              <th className="text-left py-4 px-4 text-gray-400 font-semibold">Payment</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Amount</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Status</th>
               <th className="text-left py-4 px-4 text-gray-400 font-semibold">Date</th>
@@ -190,17 +214,29 @@ export default function MerchantOrders() {
                   <td className="py-4 px-4">
                     <p className="text-accent font-mono text-sm">{order.id.slice(0, 8)}</p>
                   </td>
+                  <td className="py-4 px-4 text-gray-300">
+                    <div className="flex items-center gap-3 min-w-[220px]">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-800 flex-shrink-0">
+                        {order.items?.[0]?.product_image ? (
+                          <img src={order.items[0].product_image} alt={order.items[0].product_name || 'Product'} className="w-full h-full object-cover" />
+                        ) : null}
+                      </div>
+                      <div>
+                        <p className="text-white font-medium">{order.items?.[0]?.product_name || 'Multiple products'}</p>
+                        <p className="text-xs text-gray-500">{order.items?.length || 0} item(s)</p>
+                      </div>
+                    </div>
+                  </td>
                   <td className="py-4 px-4">
                     <div>
                       <p className="text-white font-medium">{order.userName}</p>
                       <p className="text-gray-400 text-xs">{order.userEmail}</p>
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-gray-300 text-sm space-y-1">
-                    <p>{order.shippingAddress?.address || 'No address'}</p>
-                    <p>{order.shippingAddress?.city}, {order.shippingAddress?.state}</p>
-                    <p>{order.shippingAddress?.phone}</p>
+                  <td className="py-4 px-4 text-gray-300 text-sm">
+                    {order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0}
                   </td>
+                  <td className="py-4 px-4 text-gray-300 text-sm uppercase">{order.payment_method || 'cod'}</td>
                   <td className="py-4 px-4 text-white font-semibold">₹{(order.totalAmount || order.total_amount || 0).toLocaleString('en-IN')}</td>
                   <td className="py-4 px-4">
                     <select
@@ -210,19 +246,31 @@ export default function MerchantOrders() {
                     >
                       <option value="pending">Pending</option>
                       <option value="confirmed">Confirmed</option>
-                      <option value="shipped">Shipped</option>
+                      <option value="packed">Packed</option>
+                      <option value="dispatched">Dispatched</option>
+                      <option value="out_for_delivery">Out for delivery</option>
                       <option value="delivered">Delivered</option>
                       <option value="cancelled">Cancelled</option>
+                      <option value="returned">Returned</option>
+                      <option value="refunded">Refunded</option>
                     </select>
                   </td>
                   <td className="py-4 px-4 text-gray-400 text-sm">{new Date(order.createdAt || order.created_at || '').toLocaleDateString()}</td>
                   <td className="py-4 px-4">
-                    <Link
-                      href={`/merchant/orders/${order.id}`}
-                      className="px-3 py-1 text-xs bg-accent/20 text-accent hover:bg-accent/30 transition-colors rounded"
-                    >
-                      View Details
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/merchant/orders/${order.id}`}
+                        className="px-3 py-1 text-xs bg-accent/20 text-accent hover:bg-accent/30 transition-colors rounded"
+                      >
+                        View Details
+                      </Link>
+                      <button
+                        onClick={() => setModalOrderId(order.id)}
+                        className="px-3 py-1 text-xs bg-red-600 text-white hover:bg-red-700 rounded"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -238,6 +286,34 @@ export default function MerchantOrders() {
       </div>
 
       {orders.length > 0 && (
+        <>
+        <CancelOrderModal
+          isOpen={!!modalOrderId}
+          onClose={() => setModalOrderId(null)}
+          onConfirm={async (reasonType, reasonText) => {
+            try {
+              const token = localStorage.getItem('merchant_token') || (await session?.getToken());
+              if (!token || !modalOrderId) return;
+              const confirmed = window.confirm('Are you sure you want to cancel this order? This will notify the customer.');
+              if (!confirmed) return;
+
+              const response = await fetch(`${API_BASE_URL}/orders/${modalOrderId}/status`, {
+                method: 'PATCH',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ status: 'cancelled', cancelReason: reasonText || reasonType, cancelReasonType: reasonType }),
+              });
+
+              if (!response.ok) throw new Error('Failed to cancel order');
+              setOrders((cur) => cur.filter((o) => o.id !== modalOrderId));
+              setModalOrderId(null);
+            } catch (err) {
+              console.error('Merchant cancel failed', err);
+            }
+          }}
+        />
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-10">
           <div className="bg-gray-900 border border-gray-800 rounded p-4 text-center">
             <p className="text-gray-400 text-sm mb-2">Total Orders</p>
@@ -252,14 +328,15 @@ export default function MerchantOrders() {
             <p className="text-2xl font-bold text-blue-400">{orders.filter((o) => o.status === 'confirmed').length}</p>
           </div>
           <div className="bg-gray-900 border border-gray-800 rounded p-4 text-center">
-            <p className="text-gray-400 text-sm mb-2">Shipped</p>
-            <p className="text-2xl font-bold text-purple-400">{orders.filter((o) => o.status === 'shipped').length}</p>
+            <p className="text-gray-400 text-sm mb-2">Dispatched</p>
+            <p className="text-2xl font-bold text-purple-400">{orders.filter((o) => o.status === 'dispatched').length}</p>
           </div>
           <div className="bg-gray-900 border border-gray-800 rounded p-4 text-center">
             <p className="text-gray-400 text-sm mb-2">Delivered</p>
             <p className="text-2xl font-bold text-green-400">{orders.filter((o) => o.status === 'delivered').length}</p>
           </div>
         </div>
+      </>
       )}
     </div>
   );

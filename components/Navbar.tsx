@@ -4,19 +4,36 @@ import { useState, useEffect } from 'react';
 import { useStore } from '@/store';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { UserButton, SignInButton, useUser } from '@clerk/nextjs';
+import { UserButton, SignInButton, useUser, useSession } from '@clerk/nextjs';
+import NotificationBell from './NotificationBell';
 
 export default function Navbar() {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const { user, isLoaded } = useUser();
+  const { session } = useSession();
   const cart = useStore((state) => state.cart);
   const wishlist = useStore((state) => state.wishlist);
   const [mounted, setMounted] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    const loadToken = async () => {
+      if (!session) {
+        setSessionToken(null);
+        return;
+      }
+
+      const token = await session.getToken();
+      setSessionToken(token || null);
+    };
+
+    loadToken();
+  }, [session]);
 
   const handleNavigation = (path: string) => {
     router.push(path);
@@ -105,6 +122,10 @@ export default function Navbar() {
               Login
             </button>
           </SignInButton>
+        )}
+
+        {mounted && isLoaded && user && (
+          <NotificationBell token={sessionToken} />
         )}
 
         {mounted && isLoaded && user && (

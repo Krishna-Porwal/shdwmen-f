@@ -1,16 +1,15 @@
 import { useCallback } from 'react';
 import { useSession } from '@clerk/nextjs';
-import { useStore } from '@/store';
 import { API_BASE_URL } from '@/lib/api.config';
 
-interface CheckoutError {
-  field?: string;
-  message: string;
+function buildIdempotencyKey() {
+  return (globalThis.crypto && (globalThis.crypto as any).randomUUID)
+    ? (globalThis.crypto as any).randomUUID()
+    : `idemp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function useCheckout() {
   const { session } = useSession();
-  const { clearCart, showToast } = useStore();
 
   const createRazorpayOrder = useCallback(
     async (amount: number, items: any[], shippingAddress: any) => {
@@ -19,6 +18,8 @@ export function useCheckout() {
         throw new Error('Authentication required');
       }
 
+      const key = buildIdempotencyKey();
+
       const response = await fetch(
         `${API_BASE_URL}/payments/razorpay/create-order`,
         {
@@ -26,6 +27,7 @@ export function useCheckout() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
+            'Idempotency-Key': key,
           },
           body: JSON.stringify({
             amount: amount * 100,
@@ -40,17 +42,19 @@ export function useCheckout() {
         throw new Error(errorData?.error || 'Failed to create payment order');
       }
 
-      return await response.json();
+      return { ...(await response.json()), idempotencyKey: key };
     },
     [session]
   );
 
   const verifyRazorpayPayment = useCallback(
-    async (razorpayData: any, items: any[], shippingAddress: any) => {
+    async (razorpayData: any, items: any[], shippingAddress: any, idempotencyKey?: string) => {
       const token = await session?.getToken();
       if (!token) {
         throw new Error('Authentication required');
       }
+
+      const key = idempotencyKey || razorpayData?.idempotencyKey || buildIdempotencyKey();
 
       const response = await fetch(
         `${API_BASE_URL}/payments/razorpay/verify`,
@@ -59,6 +63,7 @@ export function useCheckout() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
+            'Idempotency-Key': key,
           },
           body: JSON.stringify({
             razorpay_order_id: razorpayData.razorpay_order_id,
@@ -75,17 +80,19 @@ export function useCheckout() {
         throw new Error(errorData?.error || 'Payment verification failed');
       }
 
-      return await response.json();
+      return { ...(await response.json()), idempotencyKey: key };
     },
     [session]
   );
 
   const createCODOrder = useCallback(
-    async (items: any[], shippingAddress: any) => {
+    async (items: any[], shippingAddress: any, idempotencyKey?: string) => {
       const token = await session?.getToken();
       if (!token) {
         throw new Error('Authentication required');
       }
+
+      const key = idempotencyKey || buildIdempotencyKey();
 
       const response = await fetch(
         `${API_BASE_URL}/orders`,
@@ -94,6 +101,7 @@ export function useCheckout() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
+            'Idempotency-Key': key,
           },
           body: JSON.stringify({
             items,
@@ -112,7 +120,7 @@ export function useCheckout() {
         throw new Error(errorData?.error || 'Failed to place order');
       }
 
-      return await response.json();
+      return { ...(await response.json()), idempotencyKey: key };
     },
     [session]
   );

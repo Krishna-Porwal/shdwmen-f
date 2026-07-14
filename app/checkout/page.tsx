@@ -25,6 +25,12 @@ function CheckoutContent() {
   const [addressData, setAddressData] = useState<AddressFormData | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('razorpay');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState<string | null>(null);
+
+  const buildIdempotencyKey = () =>
+    (globalThis.crypto && (globalThis.crypto as any).randomUUID)
+      ? (globalThis.crypto as any).randomUUID()
+      : `idemp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').trim();
   const resolvedApiBaseUrl = apiBaseUrl.match(/^https?:\/\//i)
@@ -113,6 +119,8 @@ function CheckoutContent() {
       }
 
       if (paymentMethod === 'razorpay') {
+        const idempotencyKey = paymentIdempotencyKey || buildIdempotencyKey();
+
         // Create Razorpay order on backend
         const orderResponse = await fetch(
           `${paymentApiBaseUrl}/payments/razorpay/create-order`,
@@ -121,6 +129,7 @@ function CheckoutContent() {
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`,
+              'Idempotency-Key': idempotencyKey,
             },
             body: JSON.stringify({
               amount: total * 100, // Amount in paise
@@ -135,7 +144,10 @@ function CheckoutContent() {
           throw new Error(errorData?.error || 'Failed to create payment order');
         }
 
-        const { razorpay_order_id } = await orderResponse.json();
+        const orderData = await orderResponse.json();
+        const { razorpay_order_id, idempotency_key } = orderData;
+        const effectiveIdempotencyKey = idempotency_key || idempotencyKey;
+        setPaymentIdempotencyKey(effectiveIdempotencyKey);
 
         await loadRazorpayScript();
 
@@ -165,6 +177,7 @@ function CheckoutContent() {
                   headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
+                    'Idempotency-Key': effectiveIdempotencyKey,
                   },
                   body: JSON.stringify({
                     razorpay_order_id: response.razorpay_order_id,

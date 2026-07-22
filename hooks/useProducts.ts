@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Product } from '@/types';
 import { API_BASE_URL } from '@/lib/api.config';
 
-export function useProducts(category?: string, search?: string) {
+export function useProducts(category?: string, search?: string, sortBy?: string) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +31,9 @@ export function useProducts(category?: string, search?: string) {
         }
         if (search && search.trim()) {
           params.append('search', search.trim());
+        }
+        if (sortBy && sortBy !== 'featured') {
+          params.append('sortBy', sortBy);
         }
 
         if (params.toString()) {
@@ -69,7 +72,7 @@ export function useProducts(category?: string, search?: string) {
         clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, [category, search]);
+  }, [category, search, sortBy]);
 
   return { products, loading, error };
 }

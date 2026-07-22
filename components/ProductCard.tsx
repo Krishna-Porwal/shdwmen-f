@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Product } from '@/types';
 import { getAvailableSizes } from '@/lib/products';
@@ -18,6 +18,32 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const availableSizes = getAvailableSizes(product);
   const defaultSize = availableSizes[0];
+  const [liveRating, setLiveRating] = useState<number | null>(null);
+  const [liveReviewCount, setLiveReviewCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const saved = window.localStorage.getItem(`review-metadata:${product.id}`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        setLiveRating(Number(parsed.averageRating || 0));
+        setLiveReviewCount(Number(parsed.totalReviews || 0));
+      } catch {
+        // ignore
+      }
+    }
+
+    const syncReviewMeta = (event: Event) => {
+      const customEvent = event as CustomEvent<{ productId?: string | number; averageRating?: number; totalReviews?: number }>;
+      if (String(customEvent.detail?.productId) !== String(product.id)) return;
+      setLiveRating(Number(customEvent.detail?.averageRating || 0));
+      setLiveReviewCount(Number(customEvent.detail?.totalReviews || 0));
+    };
+
+    window.addEventListener('reviews:updated', syncReviewMeta as EventListener);
+    return () => window.removeEventListener('reviews:updated', syncReviewMeta as EventListener);
+  }, [product.id]);
 
   const handleWishlist = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -135,20 +161,24 @@ export default function ProductCard({ product }: ProductCardProps) {
             </>
           )}
         </div>
-        {product.rating && (
-          <div className="flex gap-0.5 mt-1">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span
-                key={i}
-                className={`text-xs ${
-                  i < Math.floor(product.rating || 0) ? 'text-accent' : 'text-gray-200'
-                }`}
-              >
-                ★
-              </span>
-            ))}
+        {(product.avg_rating || product.rating || liveRating) ? (
+          <div className="flex items-center gap-2 mt-1 text-sm text-gray-600">
+            <div className="flex gap-0.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`text-xs ${
+                    i < Math.floor(liveRating ?? product.avg_rating ?? product.rating ?? 0) ? 'text-accent' : 'text-gray-200'
+                  }`}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            <span className="font-semibold text-black">{(liveRating ?? product.avg_rating ?? product.rating ?? 0).toFixed(1)}</span>
+            <span>({liveReviewCount ?? product.review_count ?? product.reviews ?? 0})</span>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

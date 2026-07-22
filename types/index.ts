@@ -17,6 +17,8 @@ export type Product = {
   size_stock?: { size: string; stock: number }[];
   estimated_delivery_days?: number;
   stock?: number;
+  avg_rating?: number;
+  review_count?: number;
   tags?: string[];
   colors?: string[];
   created_at?: string;
@@ -30,6 +32,44 @@ export type Product = {
   sizes?: string[];
   desc?: string;
   features?: string[];
+};
+
+export type Category = {
+  id: string;
+  name: string;
+  top_category?: string;
+  gender?: string;
+  is_active?: boolean;
+};
+
+export type Campaign = {
+  id: string;
+  name?: string;
+  title?: string;
+  headline?: string;
+  offer_text?: string;
+  subtitle?: string;
+  button_text?: string;
+  button_link?: string;
+  description?: string;
+  category_top?: string;
+  category?: string;
+  gender?: string;
+  discount_percent?: number;
+  discount_type?: string;
+  discount_value?: number;
+  banner_image?: string;
+  product_ids?: string[];
+  selected_categories?: string[];
+  product_selection_mode?: string;
+  status?: string;
+  active?: boolean;
+  start_date?: string;
+  end_date?: string;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+  products?: Product[];
 };
 
 export type CartItem = {
@@ -50,6 +90,12 @@ export type OrderItem = {
   size?: string | null;
   color?: string | null;
   snapshot?: Record<string, unknown>;
+  review_id?: string;
+  reviewed?: boolean;
+  review_rating?: number;
+  review_comment?: string;
+  review_title?: string;
+  review_images?: string[];
 };
 
 export type WishlistItem = {
@@ -163,7 +209,10 @@ export type ProductReview = {
   userId: string;
   userName: string;
   rating: number;
+  title?: string;
   comment: string;
+  reviewImages?: string[];
+  isVerifiedPurchase?: boolean;
   createdAt: string;
 };
 

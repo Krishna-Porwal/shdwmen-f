@@ -35,8 +35,8 @@ function CartContent() {
   const productMap = new Map(products.map((product) => [product.id, product]));
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = Math.round(subtotal * 0.18);
-  const total = subtotal + tax;
+  const tax = Number((subtotal * 0.05).toFixed(2));
+  const total = Number((subtotal + tax).toFixed(2));
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -131,7 +131,7 @@ function CartContent() {
                   <span className="font-semibold text-green-600">Free</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
-                  <span>Tax (18%)</span>
+                  <span>Tax (5%)</span>
                   <span>₹{tax.toLocaleString('en-IN')}</span>
                 </div>
               </div>

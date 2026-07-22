@@ -43,14 +43,25 @@ export default function MerchantLayout({
   };
 
   const isMerchantPage = pathname?.startsWith('/merchant/') && !pathname?.startsWith('/merchant/login') && !pathname?.startsWith('/merchant/signup');
-  const showBackButton = isMerchantPage && pathname !== '/merchant/dashboard';
+  const isCampaignIndexPage = pathname === '/merchant/campaigns' || pathname === '/merchant/promotions';
+  const showBackButton = isMerchantPage && pathname !== '/merchant/dashboard' && !isCampaignIndexPage;
 
   const backLink = (() => {
     if (!pathname) return '/merchant/dashboard';
+    if (pathname === '/merchant/campaigns') return '/merchant/dashboard';
     if (pathname.startsWith('/merchant/products/new')) return '/merchant/products';
     if (pathname.startsWith('/merchant/products/') && pathname !== '/merchant/products') return '/merchant/products';
+    if (pathname.startsWith('/merchant/promotions')) return '/merchant/campaigns';
+    if (pathname.startsWith('/merchant/campaigns')) return '/merchant/campaigns';
+    if (pathname.startsWith('/merchant/categories')) return '/merchant/categories';
     return '/merchant/dashboard';
   })();
+
+  const backLabel = backLink === '/merchant/dashboard'
+    ? 'Dashboard'
+    : backLink === '/merchant/campaigns'
+      ? 'Campaigns'
+      : 'Products';
 
   return (
     <div className="min-h-screen bg-black">
@@ -74,6 +85,18 @@ export default function MerchantLayout({
                   className="text-sm hover:text-accent transition-colors"
                 >
                   Products
+                </Link>
+                <Link
+                  href="/merchant/categories"
+                  className="text-sm hover:text-accent transition-colors"
+                >
+                  Categories
+                </Link>
+                <Link
+                  href="/merchant/campaigns"
+                  className="text-sm hover:text-accent transition-colors"
+                >
+                  Campaigns
                 </Link>
                 <Link
                   href="/merchant/orders"
@@ -114,7 +137,7 @@ export default function MerchantLayout({
               href={backLink}
               className="inline-flex items-center gap-2 text-sm text-gray-300 hover:text-white"
             >
-              ← Back to {backLink === '/merchant/dashboard' ? 'Dashboard' : 'Products'}
+              ← Back to {backLabel}
             </Link>
           </div>
         </div>

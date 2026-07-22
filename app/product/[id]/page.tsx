@@ -8,7 +8,8 @@ import Card3D from '@/components/Card3D';
 import AccordionItem from '@/components/AccordionItem';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import type { Product } from '@/types';
+import { API_BASE_URL } from '@/lib/api.config';
+import type { Product, ProductReview } from '@/types';
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -22,6 +23,9 @@ export default function ProductDetailPage() {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [mainImage, setMainImage] = useState(0);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [reviewSummary, setReviewSummary] = useState({ totalReviews: 0, averageRating: 0 });
+  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   const availableSizes = product ? getAvailableSizes(product) : [];
 
@@ -45,6 +49,40 @@ export default function ProductDetailPage() {
       setSelectedSize(availableSizes[0]);
     }
   }, [availableSizes, selectedSize]);
+
+  useEffect(() => {
+    const fetchReviews = async () => {
+      if (!productId) return;
+      setReviewsLoading(true);
+      try {
+        const response = await fetch(`${API_BASE_URL}/reviews/product/${encodeURIComponent(productId)}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        setReviews(data.reviews || []);
+        setReviewSummary({ totalReviews: data.totalReviews || 0, averageRating: data.averageRating || 0 });
+      } catch (error) {
+        console.error('Failed to load reviews', error);
+      } finally {
+        setReviewsLoading(false);
+      }
+    };
+
+    fetchReviews();
+  }, [productId]);
+
+  useEffect(() => {
+    const syncReviewMeta = (event: Event) => {
+      const customEvent = event as CustomEvent<{ productId?: string | number; averageRating?: number; totalReviews?: number }>;
+      if (String(customEvent.detail?.productId) !== String(productId)) return;
+      const averageRating = Number(customEvent.detail?.averageRating || 0);
+      const totalReviews = Number(customEvent.detail?.totalReviews || 0);
+      setReviewSummary({ totalReviews, averageRating });
+      setProduct((current) => current ? { ...current, avg_rating: averageRating, review_count: totalReviews } : current);
+    };
+
+    window.addEventListener('reviews:updated', syncReviewMeta as EventListener);
+    return () => window.removeEventListener('reviews:updated', syncReviewMeta as EventListener);
+  }, [productId]);
 
   useEffect(() => {
     const fetchRelated = async () => {
@@ -150,15 +188,15 @@ export default function ProductDetailPage() {
                   <span
                     key={i}
                     className={`text-lg ${
-                      i < Math.floor(product.rating ?? 0) ? 'text-accent' : 'text-gray-200'
+                      i < Math.floor(reviewSummary.averageRating || product.rating || 0) ? 'text-accent' : 'text-gray-200'
                     }`}
                   >
                     ★
                   </span>
                 ))}
               </div>
-              <span className="text-sm font-bold">{product.rating ?? 0}</span>
-              <span className="text-sm text-gray-400">({product.reviews} reviews)</span>
+              <span className="text-sm font-bold">{(reviewSummary.averageRating || product.rating || 0).toFixed(1)}</span>
+              <span className="text-sm text-gray-400">({reviewSummary.totalReviews || product.reviews || 0} reviews)</span>
             </div>
 
             <div className="flex items-baseline gap-3 mb-2 flex-wrap">
@@ -304,6 +342,62 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-12 border-t border-gray-200">
+        <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase text-accent mb-2" style={{ letterSpacing: '0.3em' }}>Verified buyer reviews</p>
+            <h2 className="font-display text-3xl sm:text-4xl uppercase" style={{ letterSpacing: '0.04em' }}>What customers say</h2>
+          </div>
+          <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+            <span className="font-semibold text-black">{reviewSummary.averageRating.toFixed(1)}</span> average • {reviewSummary.totalReviews} reviews
+          </div>
+        </div>
+
+        {reviewsLoading ? (
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            {[1, 2].map((placeholder) => (
+              <div key={placeholder} className="rounded-3xl border border-gray-200 bg-gray-50 p-5">
+                <div className="h-3 w-24 rounded bg-gray-200" />
+                <div className="mt-3 h-3 w-40 rounded bg-gray-200" />
+                <div className="mt-4 h-20 rounded bg-gray-200" />
+              </div>
+            ))}
+          </div>
+        ) : reviews.length > 0 ? (
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            {reviews.map((review) => (
+              <div key={review.id} className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-black">{review.userName}</p>
+                    <p className="text-sm text-gray-500">{new Date(review.createdAt).toLocaleDateString('en-IN')}</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-accent">{'★'.repeat(review.rating)}</div>
+                    {review.isVerifiedPurchase ? (
+                      <span className="mt-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">✔ Verified Purchase</span>
+                    ) : null}
+                  </div>
+                </div>
+                {review.title ? <p className="mt-3 text-sm font-semibold text-gray-800">{review.title}</p> : null}
+                <p className="mt-3 text-sm leading-6 text-gray-600">{review.comment}</p>
+                {review.reviewImages && review.reviewImages.length > 0 ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {review.reviewImages.slice(0, 4).map((image, idx) => (
+                      <img key={`${review.id}-${idx}`} src={image} alt={`Review ${idx + 1}`} className="h-20 w-20 rounded-2xl object-cover" />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-3xl border border-dashed border-gray-200 bg-gray-50 p-8 text-center text-sm text-gray-500">
+            No reviews yet for this product. Be the first to share your experience.
+          </div>
+        )}
       </div>
 
       {/* RELATED */}

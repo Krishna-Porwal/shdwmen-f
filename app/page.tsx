@@ -3,18 +3,22 @@
 import ProductCard from '@/components/ProductCard';
 import HeroCanvas from '@/components/HeroCanvas';
 import Card3D from '@/components/Card3D';
+import CategoryCollageCard from '@/components/CategoryCollageCard';
 import { getRandomProducts } from '@/lib/products';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Product } from '@/types';
 import { API_BASE_URL } from '@/lib/api.config';
+import { useCategoryCollages } from '@/hooks/useCategoryCollages';
 
 export default function Home() {
   const router = useRouter();
   const [trendingProducts, setTrendingProducts] = useState<Product[]>([]);
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
-  const [saleProducts, setSaleProducts] = useState<Product[]>([]);
+  const [activeCampaign, setActiveCampaign] = useState<any>(null);
+  const [campaignProducts, setCampaignProducts] = useState<Product[]>([]);
   const [timer, setTimer] = useState({ h: '08', m: '24', s: '00' });
+  const { collections } = useCategoryCollages();
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -25,24 +29,42 @@ export default function Home() {
 
     fetchProducts();
 
-    // Fetch sale products (products tagged 'sale' and where oldPrice > price)
-    const fetchSaleProducts = async () => {
+    const fetchCampaign = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/products`);
+        const res = await fetch(`${API_BASE_URL}/campaigns?active=true`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        });
         if (!res.ok) return;
         const data = await res.json();
-        const all = Array.isArray(data) ? data : data?.products || [];
-        const sales = all.filter((p: any) => Array.isArray(p.tags) && p.tags.includes('sale') && p.oldPrice && p.price && p.oldPrice > p.price);
-        setSaleProducts(sales.slice(0, 6));
+        const campaigns = Array.isArray(data) ? data : data?.campaigns || [];
+        setActiveCampaign(campaigns.length > 0 ? campaigns[0] : null);
       } catch (err) {
-        console.error('Failed to fetch sale products', err);
+        console.error('Failed to fetch campaign', err);
       }
     };
 
-    fetchSaleProducts();
+    fetchCampaign();
+  }, []);
 
-    const endTime = Date.now() + (8 * 3600 + 24 * 60) * 1000;
+  useEffect(() => {
+    if (!activeCampaign) {
+      setCampaignProducts([]);
+      return;
+    }
+
+    const resolvedProducts = Array.isArray(activeCampaign.products)
+      ? activeCampaign.products
+      : Array.isArray(activeCampaign.product_ids) && activeCampaign.product_ids.length > 0
+        ? []
+        : [];
+
+    setCampaignProducts(resolvedProducts as Product[]);
+  }, [activeCampaign]);
+
+  useEffect(() => {
     const interval = setInterval(() => {
+      const endTime = activeCampaign?.end_date ? new Date(activeCampaign.end_date).getTime() : Date.now() + (8 * 3600 + 24 * 60) * 1000;
       const diff = Math.max(0, endTime - Date.now());
       const h = Math.floor(diff / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
@@ -55,7 +77,29 @@ export default function Home() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [activeCampaign]);
+
+  const formattedTimer = useMemo(() => {
+    if (!activeCampaign?.end_date) return `${timer.h}:${timer.m}:${timer.s}`;
+    const endDate = new Date(activeCampaign.end_date).getTime();
+    const diff = Math.max(0, endDate - Date.now());
+    if (diff <= 0) return '00:00:00';
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }, [activeCampaign, timer]);
+
+  const campaignTitle = activeCampaign?.title || activeCampaign?.name || 'Limited Time Drop';
+  const campaignHeadline = activeCampaign?.headline || activeCampaign?.title || 'Limited Time Drop';
+  const campaignOffer = activeCampaign?.offer_text || (activeCampaign?.discount_percent ? `UP TO ${activeCampaign.discount_percent}% OFF` : 'UP TO 50% OFF');
+  const campaignSubtitle = activeCampaign?.subtitle || activeCampaign?.description || 'Exclusive discounts on our most coveted pieces. The shadows don’t last forever.';
+  const campaignButtonText = activeCampaign?.button_text || 'Grab The Deal';
+  const campaignButtonLink = activeCampaign?.button_link || '/shop';
+  const bannerImage = activeCampaign?.banner_image || null;
+  const showCampaignProducts = activeCampaign && campaignProducts.length > 0;
+  const campaignExpired = activeCampaign?.end_date ? new Date(activeCampaign.end_date).getTime() <= Date.now() : false;
+  const timerSegments = formattedTimer.split(':');
 
   return (
     <div className="w-full">
@@ -125,28 +169,15 @@ export default function Home() {
               View All
             </button>
           </div>
-          <div className="categories-grid">
-            {[
-              { title: 'MENS FORMAL', count: '58 Products', bg: 'from-slate-900 to-blue-900', tag: 'formal' },
-              { title: 'MENS CASUAL', count: '84 Products', bg: 'from-amber-900 to-amber-700', tag: 'casual' },
-              { title: 'NEW IN', count: '36 Products', bg: 'from-green-900 to-green-700', tag: 'new' },
-            ].map((cat, i) => (
-              <Card3D key={i} intensity={14}>
-                <div
-                  onClick={() => router.push(`/shop?category=${cat.tag}`)}
-                  className={`relative aspect-[3/4] rounded-lg overflow-hidden bg-gradient-to-br ${cat.bg} cursor-pointer group`}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-black/20 flex flex-col justify-end p-8">
-                    <p className="text-xs font-bold uppercase text-accent mb-2" style={{ letterSpacing: '0.3em' }}>
-                      {i === 2 ? 'Just Dropped' : 'Explore'}
-                    </p>
-                    <h3 className="font-display text-4xl text-white group-hover:-translate-y-1 transition-transform duration-300" style={{ letterSpacing: '0.06em' }}>
-                      {cat.title}
-                    </h3>
-                    <p className="text-xs text-white/50 mt-1">{cat.count}</p>
-                  </div>
-                </div>
-              </Card3D>
+          <div className="flex gap-6 overflow-x-auto pb-4 hide-scrollbar lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
+            {collections.length > 0 && collections.map((collection, i) => (
+              <CategoryCollageCard
+                key={collection.title}
+                title={collection.title}
+                productCount={collection.productCount}
+                collageImages={collection.collageImages}
+                onClick={() => router.push('/shop')}
+              />
             ))}
           </div>
         </div>
@@ -181,52 +212,63 @@ export default function Home() {
       {/* PROMO */}
       <section className="py-20 px-10">
         <div className="container">
-          <div className="rounded-lg bg-black overflow-hidden relative min-h-80 flex items-center p-14">
-            <svg className="absolute inset-0 opacity-5" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M40 0L0 0 0 40" fill="none" stroke="white" strokeWidth="0.4" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#g)" />
-            </svg>
+          <div className="rounded-lg bg-black overflow-hidden relative min-h-80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 p-14"
+            style={{
+              backgroundImage: bannerImage
+                ? `linear-gradient(180deg, rgba(0,0,0,0.86), rgba(0,0,0,0.72)), url(${bannerImage})`
+                : undefined,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          >
+            <div className="absolute inset-0 bg-black/60" />
             <div className="relative z-10 w-full flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
               <div className="flex-1">
                 <p className="text-xs font-bold uppercase text-accent mb-3" style={{ letterSpacing: '0.35em' }}>
-                  Limited Time Drop
+                  {campaignHeadline}
                 </p>
                 <h2 className="font-display text-4xl md:text-5xl text-white uppercase leading-tight mb-4" style={{ letterSpacing: '0.04em' }}>
-                  UP TO <span className="text-accent">50% OFF</span>
+                  {campaignOffer}
                 </h2>
-                <p className="text-base text-white/50 mt-4 max-w-sm leading-relaxed">
-                  Exclusive discounts on our most coveted pieces. The shadows don't last forever.
+                <p className="text-base text-white/70 mt-4 max-w-sm leading-relaxed">
+                  {campaignSubtitle}
                 </p>
-                <div className="flex gap-6 mt-8 mb-8 items-center">
-                  {[{ num: timer.h, label: 'Hours' }, { num: timer.m, label: 'Minutes' }, { num: timer.s, label: 'Seconds' }].map((item, i) => (
-                    <div key={i}>
+                <div className="grid grid-cols-3 gap-4 mt-8 mb-8">
+                  {['Hours', 'Minutes', 'Seconds'].map((label, index) => (
+                    <div key={label}>
                       <div className="font-display text-3xl md:text-5xl text-white" style={{ letterSpacing: '0.04em' }}>
-                        {item.num}
+                        {timerSegments[index] || '00'}
                       </div>
-                      <div className="text-xs font-bold uppercase text-gray-400 mt-1" style={{ letterSpacing: '0.2em' }}>
-                        {item.label}
+                      <div className="text-xs font-bold uppercase text-gray-300 mt-1" style={{ letterSpacing: '0.2em' }}>
+                        {label}
                       </div>
                     </div>
                   ))}
                 </div>
-                <button onClick={() => router.push('/shop')} className="btn btn-primary btn-lg">Grab The Deal</button>
+                <button
+                  onClick={() => router.push(campaignButtonLink)}
+                  className="btn btn-primary btn-lg"
+                  disabled={campaignExpired}
+                >
+                  {campaignExpired ? 'Campaign Ended' : campaignButtonText}
+                </button>
               </div>
 
-              <div className="flex-1">
-                {saleProducts.length > 0 ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    {saleProducts.map((p) => (
-                      <div key={p.id} className="bg-gray-900 p-2 rounded">
+              <div className="flex-1 relative">
+                {showCampaignProducts ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 relative z-10">
+                    {campaignProducts.map((p) => (
+                      <div key={p.id} className="bg-black/70 p-2 rounded border border-white/10">
                         <ProductCard product={p} />
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-gray-400">No sale items available right now.</div>
+                  <div className="relative z-10 rounded-3xl border border-white/10 bg-white/5 p-10 text-center text-gray-300">
+                    {campaignExpired
+                      ? 'This drop has ended. Browse the collection for current offers.'
+                      : 'Campaign products are being loaded. Check back soon for the latest drop.'}
+                  </div>
                 )}
               </div>
             </div>

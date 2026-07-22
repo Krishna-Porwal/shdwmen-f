@@ -14,7 +14,7 @@ interface ApiResponse<T> {
   message?: string;
 }
 
-export async function apiCall<T>(
+export async function apiCall<T = any>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
@@ -76,6 +76,100 @@ export async function getProducts(category?: string, search?: string) {
 
 export async function getProductById(id: string | number) {
   return apiCall(`/products/${id}`);
+}
+
+export async function getCategories() {
+  return apiCall('/categories');
+}
+
+export async function getCampaigns(active?: boolean, categoryTop?: string, category?: string, gender?: string) {
+  let url = '/campaigns';
+  const params = new URLSearchParams();
+  if (active !== undefined) params.append('active', String(active));
+  if (categoryTop) params.append('category_top', categoryTop);
+  if (category) params.append('category', category);
+  if (gender) params.append('gender', gender);
+  if (params.toString()) url += `?${params.toString()}`;
+  return apiCall(url);
+}
+
+export async function getCampaignById(id: string | number) {
+  return apiCall(`/campaigns/${id}`);
+}
+
+export async function getCategoryCollages() {
+  return apiCall('/categories/collage');
+}
+
+export async function merchantApiCall<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (typeof options.headers === 'object' && !(options.headers instanceof Headers)) {
+    Object.assign(headers, options.headers as Record<string, string>);
+  }
+
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('merchant_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+    throw new Error(error.error || error.message || 'API request failed');
+  }
+
+  return response.json();
+}
+
+export async function getMerchantCampaigns() {
+  return merchantApiCall('/campaigns/merchant');
+}
+
+export async function createCampaign(data: any) {
+  return merchantApiCall('/campaigns', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateCampaign(id: string, data: any) {
+  return merchantApiCall(`/campaigns/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deactivateCampaign(id: string) {
+  return merchantApiCall(`/campaigns/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getMerchantCategories() {
+  return merchantApiCall('/categories/merchant');
+}
+
+export async function createCategory(data: any) {
+  return merchantApiCall('/categories', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deactivateCategory(id: string) {
+  return merchantApiCall(`/categories/${id}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function createProduct(data: any) {

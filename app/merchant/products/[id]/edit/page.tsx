@@ -36,6 +36,8 @@ export default function EditProduct() {
   const [sizeStock, setSizeStock] = useState([{ size: 'S', stock: '0' }]);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [reviewSummary, setReviewSummary] = useState<{ averageRating: number; totalReviews: number }>({ averageRating: 0, totalReviews: 0 });
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -94,6 +96,25 @@ export default function EditProduct() {
 
     fetchProduct();
   }, [isLoggedIn, productId, router, session]);
+
+  useEffect(() => {
+    const fetchReviews = async () => {
+      if (!productId) return;
+      setReviewLoading(true);
+      try {
+        const response = await fetch(`${API_BASE_URL}/reviews/product/${encodeURIComponent(productId)}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        setReviewSummary({ averageRating: data.averageRating || 0, totalReviews: data.totalReviews || 0 });
+      } catch (error) {
+        console.error('Failed to load product reviews', error);
+      } finally {
+        setReviewLoading(false);
+      }
+    };
+
+    fetchReviews();
+  }, [productId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type, checked } = e.target as HTMLInputElement;
@@ -228,6 +249,18 @@ export default function EditProduct() {
 
   return (
     <div className="min-h-screen bg-black px-4 sm:px-6 lg:px-10 py-10">
+      <div className="mb-8 rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm uppercase tracking-[0.25em] text-gray-500">Product review analytics</p>
+            <h2 className="mt-2 text-2xl font-semibold text-white">{reviewLoading ? 'Loading...' : `${reviewSummary.averageRating.toFixed(1)} average rating`}</h2>
+          </div>
+          <div className="rounded-2xl border border-gray-800 bg-black/40 px-4 py-3 text-sm text-gray-300">
+            <span className="font-semibold text-white">{reviewSummary.totalReviews}</span> verified reviews
+          </div>
+        </div>
+      </div>
+
       <div className="mb-8">
         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-accent mb-2">
           Edit Product

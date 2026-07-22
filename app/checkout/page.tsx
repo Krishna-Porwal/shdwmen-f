@@ -73,7 +73,7 @@ function CheckoutContent() {
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = Number((subtotal * 0.18).toFixed(2));
+  const tax = Number((subtotal * 0.05).toFixed(2));
   const total = Number((subtotal + tax).toFixed(2));
 
   const loadRazorpayScript = async (): Promise<void> => {
@@ -118,21 +118,21 @@ function CheckoutContent() {
         throw new Error('Authentication required');
       }
 
-      if (paymentMethod === 'razorpay') {
-        const idempotencyKey = paymentIdempotencyKey || buildIdempotencyKey();
+      const idempotencyKey = paymentIdempotencyKey || buildIdempotencyKey();
+      const commonHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': idempotencyKey,
+      };
 
+      if (paymentMethod === 'razorpay') {
         // Create Razorpay order on backend
         const orderResponse = await fetch(
           `${paymentApiBaseUrl}/payments/razorpay/create-order`,
           {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-              'Idempotency-Key': idempotencyKey,
-            },
+            headers: commonHeaders,
             body: JSON.stringify({
-              amount: total * 100, // Amount in paise
               items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
               shipping_address: addressData,
             }),
@@ -216,10 +216,7 @@ function CheckoutContent() {
         `${paymentApiBaseUrl}/orders`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
+          headers: commonHeaders,
           body: JSON.stringify({
             items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
             shipping_address: addressData,
@@ -355,7 +352,7 @@ function CheckoutContent() {
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span>Tax (18%)</span>
+                <span>Tax (5%)</span>
                 <span>₹{tax.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between text-base font-bold pt-2 border-t border-gray-300">

@@ -56,7 +56,8 @@ function ShopContent() {
   // Fetch products from backend
   const { products, loading, error } = useProducts(
     selectedCategory !== 'all' ? selectedCategory : undefined,
-    debouncedSearch
+    debouncedSearch,
+    sortBy
   );
 
   // Filter and sort products
@@ -231,6 +232,8 @@ function ShopContent() {
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
               >
                 <option value="featured">Featured</option>
+                <option value="trending">Trending</option>
+                <option value="best-seller">Best Seller</option>
                 <option value="newest">Newest</option>
                 <option value="price-low">Price: Low to High</option>
                 <option value="price-high">Price: High to Low</option>

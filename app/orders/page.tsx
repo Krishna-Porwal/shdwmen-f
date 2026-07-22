@@ -7,7 +7,8 @@ import OrderStatusFlow from '@/components/OrderStatusFlow';
 import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
 import CancelOrderModal from '@/components/CancelOrderModal';
 import { API_BASE_URL } from '@/lib/api.config';
-import type { Order } from '@/types';
+import ReviewModal from '@/components/ReviewModal';
+import type { Order, OrderItem } from '@/types';
 
 function OrdersContent({ userId }: { userId: string }) {
   const { showToast } = useStore();
@@ -18,11 +19,29 @@ function OrdersContent({ userId }: { userId: string }) {
   const [pendingCancelOrderId, setPendingCancelOrderId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | Order['status']>('all');
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [activeReviewItem, setActiveReviewItem] = useState<{ orderId: string; item: OrderItem } | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const getAuthToken = async () => {
+    const clerkToken = await session?.getToken?.().catch(() => null);
+    const storedToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    return clerkToken || storedToken;
+  };
+
+  const readErrorMessage = async (response: Response, fallbackMessage: string) => {
+    try {
+      const payload = await response.json();
+      return payload?.error || payload?.message || payload?.details || fallbackMessage;
+    } catch {
+      return fallbackMessage;
+    }
+  };
 
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const token = await session?.getToken();
+        const token = await getAuthToken();
         if (!token) return;
 
         const response = await fetch(
@@ -35,7 +54,9 @@ function OrdersContent({ userId }: { userId: string }) {
           }
         );
 
-        if (!response.ok) throw new Error('Failed to fetch orders');
+        if (!response.ok) {
+          throw new Error(await readErrorMessage(response, 'Failed to fetch orders'));
+        }
         const data = await response.json();
         setOrders(data);
       } catch (error) {
@@ -60,6 +81,73 @@ function OrdersContent({ userId }: { userId: string }) {
   }, [orders, searchTerm, filterStatus]);
 
   const canCancel = (status: Order['status']) => ['pending', 'confirmed', 'packed'].includes(status);
+
+  const openReviewModal = (orderId: string, item: OrderItem) => {
+    setActiveReviewItem({ orderId, item });
+    setReviewModalOpen(true);
+  };
+
+  const closeReviewModal = () => {
+    setReviewModalOpen(false);
+    setActiveReviewItem(null);
+  };
+
+  const submitReview = async ({ rating, title, review, reviewImages }: { rating: number; title: string; review: string; reviewImages: string[] }) => {
+    if (!activeReviewItem) return;
+
+    try {
+      setSubmittingReview(true);
+      const token = await getAuthToken();
+      if (!token) throw new Error('Authentication required');
+
+      const response = await fetch(`${API_BASE_URL}/reviews`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderItemId: activeReviewItem.item.id,
+          productId: activeReviewItem.item.product_id,
+          rating,
+          title,
+          review,
+          review_images: reviewImages,
+        }),
+      });
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.details || payload.error || payload.message || 'Failed to submit review');
+
+      showToast('Review submitted successfully', 'success');
+      if (typeof window !== 'undefined') {
+        const reviewMeta = {
+          productId: activeReviewItem.item.product_id,
+          averageRating: payload.averageRating || 0,
+          totalReviews: payload.totalReviews || 0,
+        };
+        window.localStorage.setItem(`review-metadata:${activeReviewItem.item.product_id}`, JSON.stringify(reviewMeta));
+        window.dispatchEvent(new CustomEvent('reviews:updated', { detail: reviewMeta }));
+      }
+      closeReviewModal();
+
+      const refreshed = await fetch(`${API_BASE_URL}/orders`, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (refreshed.ok) {
+        const updatedOrders = await refreshed.json();
+        setOrders(updatedOrders);
+      }
+    } catch (error) {
+      console.error('Review submit error:', error);
+      showToast(error instanceof Error ? error.message : 'Failed to submit review', 'error');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -175,6 +263,49 @@ function OrdersContent({ userId }: { userId: string }) {
                             <p className="font-semibold">₹{(item.price * item.quantity).toLocaleString('en-IN')}</p>
                           </div>
                         </div>
+
+                        {order.status === 'delivered' ? (
+                          <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                            {item.reviewed ? (
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                  <p className="text-sm font-semibold text-gray-800">Your review is live</p>
+                                  <p className="text-sm text-gray-500">{item.review_title || 'Thanks for sharing your feedback.'}</p>
+                                </div>
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => openReviewModal(order.id, item)}
+                                    className="rounded-full border border-black px-4 py-2 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+                                  >
+                                    Edit review
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                  <div className="flex items-center gap-1 text-accent">
+                                    {Array.from({ length: 5 }).map((_, starIndex) => (
+                                      <span key={starIndex}>★</span>
+                                    ))}
+                                  </div>
+                                  <p className="mt-1 text-sm font-semibold text-gray-800">Rate this product</p>
+                                  <p className="text-sm text-gray-500">Share your honest feedback after delivery.</p>
+                                </div>
+                                <button
+                                  onClick={() => openReviewModal(order.id, item)}
+                                  className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-800"
+                                >
+                                  Write Review
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-white/70 p-4 text-sm text-gray-500">
+                            You can review this product after delivery.
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -209,7 +340,7 @@ function OrdersContent({ userId }: { userId: string }) {
                         }}
                         onConfirm={async (reasonType, reasonText) => {
                           try {
-                            const token = await session?.getToken();
+                            const token = await getAuthToken();
                             if (!token || !pendingCancelOrderId) return;
 
                             const confirmMsg = `Are you sure you want to cancel this order?\nOnline payment refunds may take 7-14 business days. COD orders will be cancelled immediately.`;
@@ -262,6 +393,19 @@ function OrdersContent({ userId }: { userId: string }) {
           )}
         </div>
       </div>
+
+      <ReviewModal
+        open={reviewModalOpen}
+        loading={submittingReview}
+        initialValues={activeReviewItem?.item ? {
+          rating: activeReviewItem.item.review_rating || 5,
+          title: activeReviewItem.item.review_title || '',
+          review: activeReviewItem.item.review_comment || '',
+          reviewImages: activeReviewItem.item.review_images || [],
+        } : undefined}
+        onClose={closeReviewModal}
+        onSubmit={submitReview}
+      />
     </div>
   );
 }

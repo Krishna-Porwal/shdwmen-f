@@ -68,6 +68,7 @@ export default function MerchantDashboard() {
   const [stats, setStats] = useState<DashboardStats>(INITIAL_STATS);
   const [loading, setLoading] = useState(true);
   const [merchantToken, setMerchantToken] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -92,14 +93,32 @@ export default function MerchantDashboard() {
           },
         });
 
-        if (response.ok) {
-          const data = await response.json();
-          setStats(data);
+        const rawText = await response.text();
+        let payload: Partial<DashboardStats> | null = null;
+
+        if (rawText) {
+          try {
+            payload = JSON.parse(rawText) as Partial<DashboardStats>;
+          } catch (parseError) {
+            console.warn('Dashboard response was not JSON:', rawText);
+          }
+        }
+
+        if (response.ok && payload) {
+          setStats({ ...INITIAL_STATS, ...payload, recentOrders: payload.recentOrders || [] });
+          setFetchError(null);
         } else {
-          console.error('Failed to fetch dashboard data', await response.text());
+          const message = (payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
+            ? payload.error
+            : rawText) || 'Unable to load dashboard data right now.';
+          console.error('Failed to fetch dashboard data', message);
+          setFetchError(message);
+          setStats(INITIAL_STATS);
         }
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
+        setFetchError('Unable to load dashboard data right now.');
+        setStats(INITIAL_STATS);
       } finally {
         setLoading(false);
       }
@@ -152,6 +171,12 @@ export default function MerchantDashboard() {
       <div className="flex justify-end mb-6">
         <NotificationBell token={merchantToken} label="Merchant notifications" />
       </div>
+
+      {fetchError ? (
+        <div className="mb-6 rounded-lg border border-yellow-600/40 bg-yellow-950/40 px-4 py-3 text-sm text-yellow-200">
+          {fetchError}
+        </div>
+      ) : null}
 
       <div className="bg-gradient-to-r from-gray-900 to-gray-800 border border-gray-700 rounded-lg p-6 mb-10">
         <h2 className="text-xl font-bold text-white mb-4">Shop Information</h2>
@@ -336,7 +361,17 @@ export default function MerchantDashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Link
+          href="/merchant/campaigns"
+          className="group bg-gradient-to-br from-purple-900 to-purple-800 border border-purple-700 hover:border-accent rounded-lg p-8 transition-all"
+        >
+          <div className="text-3xl mb-4">🎯</div>
+          <h3 className="text-xl font-bold text-white mb-2">Manage Campaigns</h3>
+          <p className="text-gray-300 text-sm mb-4">Create and update homepage sale campaigns in one place</p>
+          <span className="text-accent group-hover:translate-x-1 transition-transform">Open Campaigns →</span>
+        </Link>
+
         <Link
           href="/merchant/products"
           className="group bg-gradient-to-br from-gray-900 to-gray-800 border border-gray-700 hover:border-accent rounded-lg p-8 transition-all"

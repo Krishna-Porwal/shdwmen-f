@@ -19,7 +19,7 @@ export type Product = {
   stock?: number;
   avg_rating?: number;
   review_count?: number;
-  tags?: string[];
+  tags?: string | string[];
   colors?: string[];
   sizes?: string[];
   subcategory?: string;
@@ -33,7 +33,6 @@ export type Product = {
   discount?: number;
   rating?: number;
   reviews?: number;
-  sizes?: string[];
   desc?: string;
   features?: string[];
 };

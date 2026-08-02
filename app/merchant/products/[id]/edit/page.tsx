@@ -76,7 +76,7 @@ export default function EditProduct() {
           oldPrice: String(product.mrp || product.oldPrice || ''),
           desc: product.description || product.desc || '',
           stock: String(product.stock ?? 0),
-          tags: (product.tags || []).join(', '),
+          tags: Array.isArray(product.tags) ? product.tags.join(', ') : String(product.tags || ''),
           colors: (product.colors || []).join(', '),
           sizes: (product.sizes || []).join(', '),
           estimatedDeliveryDays: String(product.estimated_delivery_days ?? 0),

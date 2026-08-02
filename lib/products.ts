@@ -66,9 +66,22 @@ export async function getRandomProducts(count: number): Promise<Product[]> {
     const response = await fetch(`${API_BASE_URL}/products`, { headers });
     if (response.ok) {
       const allProducts = await response.json();
-      const products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
-      const shuffled = [...products].sort(() => Math.random() - 0.5);
-      return shuffled.slice(0, count);
+      let products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
+      
+      // Filter out products without images and with empty tags/names
+      products = products.filter((p: Product) => {
+        return p.image_url && p.image_url.trim() && p.name && p.name.trim();
+      });
+
+      // Sort by created_at descending to prioritize latest, then randomize
+      const sorted = [...products].sort((a: Product, b: Product) => {
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
+        return dateB - dateA; // Latest first
+      });
+
+      // Take count items (latest products)
+      return sorted.slice(0, count);
     }
   } catch (error) {
     console.error('Error fetching random products:', error);
@@ -88,8 +101,21 @@ export async function getRelatedProducts(category: string, excludeId: string | n
     const response = await fetch(`${API_BASE_URL}/products?category=${encodeURIComponent(category)}`, { headers });
     if (response.ok) {
       const allProducts = await response.json();
-      const products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
-      return products.filter((p: Product) => p.id !== excludeId).slice(0, limit);
+      let products = Array.isArray(allProducts) ? allProducts : allProducts?.products || [];
+      
+      // Filter out products without images
+      products = products.filter((p: Product) => {
+        return p.image_url && p.image_url.trim() && p.id !== excludeId;
+      });
+
+      // Sort by created_at descending to show latest first
+      products = products.sort((a: Product, b: Product) => {
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
+        return dateB - dateA;
+      });
+
+      return products.slice(0, limit);
     }
   } catch (error) {
     console.error('Error fetching related products:', error);

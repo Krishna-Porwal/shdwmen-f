@@ -48,14 +48,17 @@ export function useProducts(category?: string, search?: string, sortBy?: string)
 
         const response = await fetch(url, { headers });
         if (!response.ok) {
-          throw new Error('Failed to fetch products');
+          const text = await response.text().catch(() => '');
+          const body = text ? text : response.statusText;
+          throw new Error(`Failed to fetch products: ${response.status} ${response.statusText} ${body}`);
         }
 
         const data = await response.json();
         setProducts(Array.isArray(data) ? data : data?.products || []);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unknown error');
-        console.error('Error fetching products:', err);
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        setError(message);
+        console.error('Error fetching products:', message, err);
         setProducts([]);
       } finally {
         setLoading(false);

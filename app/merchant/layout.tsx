@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useMerchantStore } from '@/store';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function MerchantLayout({
   children,
@@ -13,6 +13,7 @@ export default function MerchantLayout({
   const { merchant, isLoggedIn, login, logout } = useMerchantStore();
   const router = useRouter();
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -67,12 +68,22 @@ export default function MerchantLayout({
     <div className="min-h-screen bg-black">
       {isLoggedIn && (
         <nav className="fixed top-0 left-0 w-full bg-gradient-to-r from-black to-gray-900 border-b border-accent/20 z-50">
-          <div className="flex items-center justify-between px-10 py-4">
-            <div className="flex items-center gap-8">
+          <div className="flex items-center justify-between px-4 sm:px-6 lg:px-10 py-4">
+            <div className="flex items-center gap-4">
               <Link href="/merchant/dashboard" className="flex items-center gap-2">
                 <div className="text-2xl font-bold text-accent">SHDWMEN</div>
                 <span className="text-sm text-gray-400">Merchant</span>
               </Link>
+              <button
+                className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-gray-700 text-gray-300 hover:text-white hover:border-accent transition-colors"
+                aria-label="Toggle menu"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
               <div className="hidden md:flex items-center gap-6">
                 <Link
                   href="/merchant/dashboard"
@@ -126,6 +137,59 @@ export default function MerchantLayout({
               >
                 Logout
               </button>
+            </div>
+          </div>
+          <div className={`md:hidden overflow-hidden transition-all duration-300 ${mobileMenuOpen ? 'max-h-[420px] border-t border-gray-800' : 'max-h-0'}`}>
+            <div className="px-4 pb-4 pt-2 space-y-2">
+              <Link
+                href="/merchant/dashboard"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/merchant/products"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Products
+              </Link>
+              <Link
+                href="/merchant/categories"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Categories
+              </Link>
+              <Link
+                href="/merchant/campaigns"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Campaigns
+              </Link>
+              <Link
+                href="/merchant/orders"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Orders
+              </Link>
+              <Link
+                href="/merchant/feedback"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Feedback
+              </Link>
+              <Link
+                href="/merchant/messages"
+                className="block text-sm text-gray-300 hover:text-white"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Messages
+              </Link>
             </div>
           </div>
         </nav>

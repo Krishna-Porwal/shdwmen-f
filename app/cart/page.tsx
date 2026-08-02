@@ -74,12 +74,13 @@ function CartContent() {
               {cart.map((item) => {
                 const product = productMap.get(item.productId);
                 return (
-                  <div key={`${item.productId}-${item.size}`} className="grid grid-cols-[120px_1fr] gap-4 p-5 border border-gray-200 rounded-3xl items-center">
-                    <div className="relative w-full h-28 rounded-3xl overflow-hidden bg-gray-100">
+                  <div key={`${item.productId}-${item.size}`} className="grid grid-cols-[100px_1fr] sm:grid-cols-[120px_1fr] gap-4 p-4 sm:p-5 border border-gray-200 rounded-3xl items-center">
+                    <div className="relative w-full h-24 sm:h-28 rounded-3xl overflow-hidden bg-gray-100">
                       <Image
                         src={product?.image_url || product?.imgs?.[0] || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
                         alt={product?.name || `Product ${item.productId}`}
                         fill
+                        sizes="(max-width: 640px) 100vw, 120px"
                         className="object-cover"
                       />
                     </div>

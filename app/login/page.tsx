@@ -127,7 +127,7 @@ export default function LoginPage() {
         <SignIn 
           routing="hash"
           signUpUrl="/signup"
-          afterSignInUrl="/login"
+          fallbackRedirectUrl="/login"
         />
 
         <div className="mt-6 pt-6 border-t border-gray-200">

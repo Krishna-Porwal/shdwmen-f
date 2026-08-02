@@ -28,21 +28,34 @@ export default function MerchantProducts() {
     const fetchProducts = async () => {
       try {
         const token = localStorage.getItem('merchant_token');
+        console.log('[MERCHANT_PRODUCTS] Token exists:', !!token);
         if (!token) {
-          throw new Error('Authentication required');
+          throw new Error('Authentication required - No token found');
         }
 
+        console.log('[MERCHANT_PRODUCTS] Fetching from:', `${API_BASE_URL}/merchant/products`);
         const response = await fetch(`${API_BASE_URL}/merchant/products`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
 
+        console.log('[MERCHANT_PRODUCTS] Response status:', response.status, response.statusText);
+
         if (!response.ok) {
-          throw new Error('Failed to load products');
+          let errorMessage = `HTTP ${response.status}`;
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData?.error || errorMessage;
+            console.log('[MERCHANT_PRODUCTS] Error response:', errorData);
+          } catch (e) {
+            console.log('[MERCHANT_PRODUCTS] Could not parse error response');
+          }
+          throw new Error(`Failed to load products: ${errorMessage}`);
         }
 
         const data = await response.json();
+        console.log('[MERCHANT_PRODUCTS] Success, products count:', data.length);
         setProducts(data);
       } catch (err) {
         console.error('Failed to load merchant products:', err);

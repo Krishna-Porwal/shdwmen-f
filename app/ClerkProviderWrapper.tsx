@@ -4,13 +4,5 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { ReactNode } from 'react';
 
 export function ClerkProviderWrapper({ children }: { children: ReactNode }) {
-  return (
-    <ClerkProvider
-      appearance={{
-        baseTheme: undefined,
-      }}
-    >
-      {children}
-    </ClerkProvider>
-  );
+  return <ClerkProvider>{children}</ClerkProvider>;
 }

@@ -4,6 +4,7 @@ import ProductCard from '@/components/ProductCard';
 import HeroCanvas from '@/components/HeroCanvas';
 import Card3D from '@/components/Card3D';
 import CategoryCollageCard from '@/components/CategoryCollageCard';
+import SkeletonSection from '@/components/SkeletonSection';
 import { getRandomProducts } from '@/lib/products';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,16 +16,18 @@ export default function Home() {
   const router = useRouter();
   const [trendingProducts, setTrendingProducts] = useState<Product[]>([]);
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [activeCampaign, setActiveCampaign] = useState<any>(null);
   const [campaignProducts, setCampaignProducts] = useState<Product[]>([]);
   const [timer, setTimer] = useState({ h: '08', m: '24', s: '00' });
-  const { collections } = useCategoryCollages();
+  const { collections, loading: collagesLoading } = useCategoryCollages();
 
   useEffect(() => {
     const fetchProducts = async () => {
       const products = await getRandomProducts(10);
       setTrendingProducts(products.slice(0, 4));
       setNewArrivals(products.slice(0, 6));
+      setLoadingProducts(false);
     };
 
     fetchProducts();
@@ -104,26 +107,26 @@ export default function Home() {
   return (
     <div className="w-full">
       {/* HERO */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-black pt-[72px]">
+      <section className="relative min-h-[85vh] sm:min-h-screen flex items-center justify-center overflow-hidden bg-black pt-[72px]">
         <HeroCanvas />
-        <div className="relative z-10 text-center px-6">
-          <p className="text-xs font-bold uppercase text-accent mb-6 animate-fadeUp" style={{ letterSpacing: '0.35em' }}>
+        <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
+          <p className="text-xs font-bold uppercase text-accent mb-5 animate-fadeUp" style={{ letterSpacing: '0.35em' }}>
             New Drop — SS 2025
           </p>
           <h1 className="font-display uppercase text-white leading-tight animate-fadeUp" style={{ 
             animationDelay: '0.15s', 
             letterSpacing: '0.06em',
-            fontSize: 'clamp(4rem, 15vw, 13rem)'
+            fontSize: 'clamp(3.5rem, 12vw, 10rem)'
           }}>
             SHDW<span className="text-accent">MEN</span>
           </h1>
-          <p className="text-xl md:text-lg font-light uppercase text-white/50 mt-6 animate-fadeUp" style={{ animationDelay: '0.3s', letterSpacing: '0.25em' }}>
+          <p className="text-lg sm:text-xl font-light uppercase text-white/70 mt-5 animate-fadeUp" style={{ animationDelay: '0.3s', letterSpacing: '0.25em' }}>
             Wear Your Identity
           </p>
-          <div className="flex gap-4 justify-center mt-12 flex-wrap animate-fadeUp" style={{ animationDelay: '0.45s' }}>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10 animate-fadeUp" style={{ animationDelay: '0.45s' }}>
             <button
               onClick={() => router.push('/shop')}
-              className="btn btn-primary btn-lg"
+              className="btn btn-primary btn-lg w-full sm:w-auto"
             >
               Shop Collection
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -133,7 +136,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}
-              className="btn btn-outline btn-lg"
+              className="btn btn-outline btn-lg w-full sm:w-auto"
             >
               Explore
             </button>
@@ -169,22 +172,29 @@ export default function Home() {
               View All
             </button>
           </div>
-          <div className="flex gap-6 overflow-x-auto pb-4 hide-scrollbar lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
-            {collections.length > 0 && collections.map((collection, i) => (
-              <CategoryCollageCard
-                key={collection.title}
-                title={collection.title}
-                productCount={collection.productCount}
-                collageImages={collection.collageImages}
-                onClick={() => router.push('/shop')}
-              />
-            ))}
+          <div className="flex gap-4 overflow-x-auto pb-4 hide-scrollbar sm:px-1 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
+            {collagesLoading ? (
+              <SkeletonSection variant="collage" count={4} />
+            ) : collections.length > 0 ? (
+              collections.map((collection, i) => (
+                <div key={collection.title} className="min-w-[220px] lg:min-w-0">
+                  <CategoryCollageCard
+                    title={collection.title}
+                    productCount={collection.productCount}
+                    collageImages={collection.collageImages}
+                    onClick={() => router.push('/shop')}
+                  />
+                </div>
+              ))
+            ) : (
+              <div className="text-gray-600 py-12">No categories available.</div>
+            )}
           </div>
         </div>
       </section>
 
       {/* TRENDING */}
-      <section className="section bg-gray-100">
+      <section className="section bg-gray-100 overflow-hidden">
         <div className="container">
           <div className="section-header">
             <div>
@@ -199,12 +209,24 @@ export default function Home() {
               See All
             </button>
           </div>
-          <div className="products-grid">
-            {trendingProducts.map((product) => (
-              <Card3D key={product.id}>
-                <ProductCard product={product} />
-              </Card3D>
-            ))}
+          {loadingProducts ? (
+            <SkeletonSection count={4} className="mb-10" />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 items-stretch">
+              {trendingProducts.map((product) => (
+                <Card3D key={product.id} className="h-full">
+                  <ProductCard product={product} />
+                </Card3D>
+              ))}
+            </div>
+          )}
+          <div className="mt-8 flex justify-center">
+            <button
+              onClick={() => router.push('/shop')}
+              className="btn btn-primary btn-lg"
+            >
+              See All
+            </button>
           </div>
         </div>
       </section>
@@ -212,7 +234,7 @@ export default function Home() {
       {/* PROMO */}
       <section className="py-20 px-10">
         <div className="container">
-          <div className="rounded-lg bg-black overflow-hidden relative min-h-80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 p-14"
+          <div className="rounded-lg bg-black overflow-hidden relative min-h-80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 p-8 sm:p-12"
             style={{
               backgroundImage: bannerImage
                 ? `linear-gradient(180deg, rgba(0,0,0,0.86), rgba(0,0,0,0.72)), url(${bannerImage})`
@@ -223,7 +245,7 @@ export default function Home() {
           >
             <div className="absolute inset-0 bg-black/60" />
             <div className="relative z-10 w-full flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold uppercase text-accent mb-3" style={{ letterSpacing: '0.35em' }}>
                   {campaignHeadline}
                 </p>
@@ -233,7 +255,7 @@ export default function Home() {
                 <p className="text-base text-white/70 mt-4 max-w-sm leading-relaxed">
                   {campaignSubtitle}
                 </p>
-                <div className="grid grid-cols-3 gap-4 mt-8 mb-8">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-8 mb-8">
                   {['Hours', 'Minutes', 'Seconds'].map((label, index) => (
                     <div key={label}>
                       <div className="font-display text-3xl md:text-5xl text-white" style={{ letterSpacing: '0.04em' }}>
@@ -256,7 +278,7 @@ export default function Home() {
 
               <div className="flex-1 relative">
                 {showCampaignProducts ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 relative z-10">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 relative z-10">
                     {campaignProducts.map((p) => (
                       <div key={p.id} className="bg-black/70 p-2 rounded border border-white/10">
                         <ProductCard product={p} />
@@ -292,14 +314,18 @@ export default function Home() {
               View All
             </button>
           </div>
-          <div className="flex gap-5 overflow-x-auto pb-4">
-            {newArrivals.map((product) => (
-              <div key={product.id} className="min-w-56 flex-shrink-0">
-              <Card3D>
-                <ProductCard product={product} />
-              </Card3D>
-              </div>
-            ))}
+          <div className="flex gap-4 overflow-x-auto pb-4 sm:px-1">
+            {loadingProducts ? (
+              <SkeletonSection count={6} className="min-w-full" />
+            ) : (
+              newArrivals.map((product) => (
+                <div key={product.id} className="min-w-[240px] flex-shrink-0">
+                  <Card3D>
+                    <ProductCard product={product} />
+                  </Card3D>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -307,7 +333,7 @@ export default function Home() {
       {/* PROMISE */}
       <section className="bg-black py-20 px-10">
         <div className="container">
-          <div className="grid grid-cols-4 gap-8 text-center md:grid-cols-2 sm:grid-cols-1">
+          <div className="grid grid-cols-1 gap-8 text-center md:grid-cols-2 lg:grid-cols-4">
             {[
               { icon: '🌑', title: 'PREMIUM FABRIC', desc: 'Curated materials that define edge and comfort' },
               { icon: '🚀', title: 'FREE SHIPPING', desc: 'On all orders above ₹999 across India' },

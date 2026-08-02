@@ -8,6 +8,7 @@ import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
 import CancelOrderModal from '@/components/CancelOrderModal';
 import { API_BASE_URL } from '@/lib/api.config';
 import ReviewModal from '@/components/ReviewModal';
+import ReviewImageGallery from '@/components/ReviewImageGallery';
 import type { Order, OrderItem } from '@/types';
 
 function OrdersContent({ userId }: { userId: string }) {
@@ -47,6 +48,8 @@ function OrdersContent({ userId }: { userId: string }) {
         const response = await fetch(
           `${API_BASE_URL}/orders`,
           {
+            method: 'GET',
+            mode: 'cors',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`,
@@ -94,11 +97,19 @@ function OrdersContent({ userId }: { userId: string }) {
 
   const submitReview = async ({ rating, title, review, reviewImages }: { rating: number; title: string; review: string; reviewImages: string[] }) => {
     if (!activeReviewItem) return;
+    if (!activeReviewItem.item.id || !activeReviewItem.item.product_id) {
+      showToast('Unable to submit review. Missing product or order item reference.', 'error');
+      return;
+    }
 
     try {
       setSubmittingReview(true);
       const token = await getAuthToken();
       if (!token) throw new Error('Authentication required');
+
+      const orderItemId = String(activeReviewItem.item.id);
+      const productId = String(activeReviewItem.item.product_id);
+      const imagesToSend = reviewImages.filter((img) => typeof img === 'string');
 
       const response = await fetch(`${API_BASE_URL}/reviews`, {
         method: 'POST',
@@ -107,19 +118,20 @@ function OrdersContent({ userId }: { userId: string }) {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          orderItemId: activeReviewItem.item.id,
-          productId: activeReviewItem.item.product_id,
+          orderItemId,
+          productId,
           rating,
           title,
           review,
-          review_images: reviewImages,
+          review_images: imagesToSend.length > 0 ? imagesToSend : undefined,
         }),
       });
 
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.details || payload.error || payload.message || 'Failed to submit review');
 
-      showToast('Review submitted successfully', 'success');
+      const isRatingOnly = !review && imagesToSend.length === 0;
+      showToast(isRatingOnly ? 'Thank you! Your rating has been submitted.' : 'Review submitted successfully', 'success');
       if (typeof window !== 'undefined') {
         const reviewMeta = {
           productId: activeReviewItem.item.product_id,
@@ -132,6 +144,8 @@ function OrdersContent({ userId }: { userId: string }) {
       closeReviewModal();
 
       const refreshed = await fetch(`${API_BASE_URL}/orders`, {
+        method: 'GET',
+        mode: 'cors',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -267,19 +281,26 @@ function OrdersContent({ userId }: { userId: string }) {
                         {order.status === 'delivered' ? (
                           <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 p-4">
                             {item.reviewed ? (
-                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                  <p className="text-sm font-semibold text-gray-800">Your review is live</p>
-                                  <p className="text-sm text-gray-500">{item.review_title || 'Thanks for sharing your feedback.'}</p>
+                              <div className="space-y-4">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                  <div>
+                                    <p className="text-sm font-semibold text-gray-800">Your review is live</p>
+                                    <p className="text-sm text-gray-500">{item.review_title || 'Thanks for sharing your feedback.'}</p>
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <button
+                                      onClick={() => openReviewModal(order.id, item)}
+                                      className="rounded-full border border-black px-4 py-2 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+                                    >
+                                      Edit review
+                                    </button>
+                                  </div>
                                 </div>
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => openReviewModal(order.id, item)}
-                                    className="rounded-full border border-black px-4 py-2 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
-                                  >
-                                    Edit review
-                                  </button>
-                                </div>
+                                {Array.isArray(item.review_images) && item.review_images.length > 0 ? (
+                                  <div>
+                                    <ReviewImageGallery images={item.review_images} limit={6} />
+                                  </div>
+                                ) : null}
                               </div>
                             ) : (
                               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -348,6 +369,7 @@ function OrdersContent({ userId }: { userId: string }) {
 
                             const response = await fetch(`${API_BASE_URL}/orders/${pendingCancelOrderId}/cancel`, {
                               method: 'POST',
+                              mode: 'cors',
                               headers: {
                                 'Content-Type': 'application/json',
                                 Authorization: `Bearer ${token}`,
@@ -359,6 +381,8 @@ function OrdersContent({ userId }: { userId: string }) {
                             showToast('Order cancelled successfully', 'success');
 
                             const listResponse = await fetch(`${API_BASE_URL}/orders`, {
+                              method: 'GET',
+                              mode: 'cors',
                               headers: {
                                 'Content-Type': 'application/json',
                                 Authorization: `Bearer ${token}`,

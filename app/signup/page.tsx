@@ -129,7 +129,7 @@ export default function SignupPage() {
         <SignUp 
           routing="hash"
           signInUrl="/login"
-          afterSignUpUrl="/signup"
+          fallbackRedirectUrl="/signup"
           unsafeMetadata={{
             phoneVerificationDisabled: true,
           }}

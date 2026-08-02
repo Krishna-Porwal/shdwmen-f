@@ -98,7 +98,27 @@ export async function getCampaignById(id: string | number) {
 }
 
 export async function getCategoryCollages() {
-  return apiCall('/categories/collage');
+  try {
+    const data = await apiCall('/categories/collage');
+    
+    // Filter collages to only include those with valid images
+    if (Array.isArray(data)) {
+      return data.map((collection: any) => ({
+        ...collection,
+        collageImages: (collection.collageImages || [])
+          .filter((img: string | null | undefined) => img && img.trim())
+          .slice(0, 4),
+      })).filter((collection: any) => collection.collageImages.length > 0);
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('too many requests')) {
+      return [];
+    }
+    console.error('Error fetching category collages:', error);
+    return [];
+  }
 }
 
 export async function merchantApiCall<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {

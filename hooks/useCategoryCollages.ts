@@ -16,8 +16,26 @@ export function useCategoryCollages() {
     const fetchCollages = async () => {
       try {
         setLoading(true);
-        const data = await getCategoryCollages();
-        const resolved = Array.isArray(data) ? data : data?.collections || [];
+        let data = await getCategoryCollages();
+        let resolved = Array.isArray(data) ? data : data?.collections || [];
+
+        const isEmptyResult =
+          !Array.isArray(resolved) ||
+          resolved.length === 0 ||
+          resolved.every((collection: CollageCollection) => !collection.collageImages?.length);
+
+        if (isEmptyResult) {
+          const retryData = await getCategoryCollages();
+          const retryResolved = Array.isArray(retryData) ? retryData : retryData?.collections || [];
+          if (
+            Array.isArray(retryResolved) &&
+            retryResolved.length > 0 &&
+            retryResolved.some((collection: CollageCollection) => collection.collageImages?.length > 0)
+          ) {
+            resolved = retryResolved;
+          }
+        }
+
         if (Array.isArray(resolved) && resolved.length > 0) {
           setCollections(resolved as CollageCollection[]);
         } else {

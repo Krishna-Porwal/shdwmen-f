@@ -259,7 +259,7 @@ function CheckoutContent() {
           <h1 className="font-display text-4xl uppercase mb-4" style={{ letterSpacing: '0.04em' }}>
             Checkout
           </h1>
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-4">
             <div className={`pb-2 border-b-2 ${step === 'address' ? 'border-black' : 'border-gray-300'}`}>
               <p className="text-sm font-medium">Step 1: Address</p>
             </div>

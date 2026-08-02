@@ -21,6 +21,10 @@ export type Product = {
   review_count?: number;
   tags?: string[];
   colors?: string[];
+  sizes?: string[];
+  subcategory?: string;
+  attributes?: Record<string, string>;
+  slug?: string;
   created_at?: string;
   updated_at?: string;
   // Legacy mock properties (optional)

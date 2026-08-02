@@ -26,10 +26,14 @@ export default function ImageUpload({
   const { session } = useSession();
 
   useEffect(() => {
-    if (existingImages !== undefined && !areImageListsEqual(existingImages, images)) {
-      setImages(existingImages);
+    if (existingImages !== undefined) {
+      setImages((prevImages) =>
+        areImageListsEqual(existingImages, prevImages) ? prevImages : existingImages
+      );
     }
-  }, [existingImages, images]);
+    // existingImages prop should sync once when it changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingImages]);
 
   useEffect(() => {
     onImagesSelected(images);

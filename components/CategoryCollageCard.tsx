@@ -15,7 +15,17 @@ const cardPositions = [
 ];
 
 export default function CategoryCollageCard({ title, productCount, collageImages, onClick }: CategoryCollageCardProps) {
-  const images = collageImages.slice(0, 4);
+  // Filter valid images only and take up to 4
+  const images = (collageImages || [])
+    .filter((img: string | null | undefined) => img && img.trim())
+    .slice(0, 4);
+
+  // Don't render card if no valid images
+  if (images.length === 0) {
+    return null;
+  }
+
+  const displayedImages = [...images, ...Array(4 - images.length).fill('')].slice(0, 4);
 
   return (
     <button
@@ -26,7 +36,7 @@ export default function CategoryCollageCard({ title, productCount, collageImages
       <div className="relative h-80 w-full sm:h-[28rem] overflow-hidden rounded-[2rem] bg-gradient-to-br from-black/90 via-slate-900 to-accent/10">
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         {cardPositions.map((position, index) => {
-          const image = images[index];
+          const image = displayedImages[index];
           return (
             <div
               key={index}
@@ -39,9 +49,7 @@ export default function CategoryCollageCard({ title, productCount, collageImages
                   className="h-full w-full object-cover object-center"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 text-xs uppercase tracking-[0.2em] text-white/60">
-                  image
-                </div>
+                <div className="h-full w-full bg-slate-900/80" />
               )}
             </div>
           );

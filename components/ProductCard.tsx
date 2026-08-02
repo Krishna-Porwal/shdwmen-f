@@ -18,6 +18,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const availableSizes = getAvailableSizes(product);
   const defaultSize = availableSizes[0];
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [liveRating, setLiveRating] = useState<number | null>(null);
   const [liveReviewCount, setLiveReviewCount] = useState<number | null>(null);
 
@@ -75,19 +76,35 @@ export default function ProductCard({ product }: ProductCardProps) {
     router.push(`/product/${product.id}`);
   };
 
-  const discount = product.discount || 0;
+  const tags = Array.isArray(product.tags)
+    ? product.tags
+    : typeof product.tags === 'string'
+      ? product.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+      : [];
+
+  const mrp = product.oldPrice ?? product.mrp;
+  const discount =
+    typeof product.discount === 'number'
+      ? product.discount
+      : mrp && mrp > product.price
+        ? Math.round(((mrp - product.price) / mrp) * 100)
+        : 0;
 
   return (
     <div
       onClick={handleClick}
-      className="group cursor-pointer transition-all duration-300 hover:-translate-y-1"
+      className="group cursor-pointer transition-all duration-300 hover:-translate-y-1 w-full min-w-0 h-full"
     >
-      <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-gray-100 mb-4">
+      <div className="relative aspect-[4/5] rounded-lg overflow-hidden bg-gray-100 mb-4">
+        <div className={`absolute inset-0 transition-opacity duration-300 ${imageLoaded ? 'opacity-0' : 'opacity-100'}`}>
+          <div className="h-full w-full bg-gray-200 animate-pulse" />
+        </div>
         <Image
           src={product.image_url || product.imgs?.[0] || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
           alt={product.name}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          onLoad={() => setImageLoaded(true)}
           className="object-cover w-full h-full transform transition-transform duration-700 group-hover:scale-110"
         />
         {(product.imgs?.[1] || product.image_url) && (
@@ -96,32 +113,14 @@ export default function ProductCard({ product }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            onLoad={() => setImageLoaded(true)}
             className="object-cover w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
           />
         )}
 
-        {product.tags && product.tags.length > 0 && (
-          <div className="absolute top-3 left-3 flex flex-col gap-1 z-10">
-            {product.tags.map((tag) => (
-              <span
-                key={tag}
-                className={`text-xs font-bold px-2.5 py-1.5 rounded-sm text-white uppercase ${
-                  tag === 'new'
-                    ? 'bg-black'
-                    : tag === 'sale'
-                      ? 'bg-danger'
-                      : 'bg-accent text-black'
-                }`}
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-
         <button
           onClick={handleWishlist}
-          className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 z-10 ${
+          className={`absolute top-3 right-3 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 z-10 ${
             isWishlisted
               ? 'bg-white'
               : 'bg-white/92 hover:bg-white hover:scale-110'
@@ -142,17 +141,17 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className="absolute bottom-0 left-0 right-0 bg-black/88 backdrop-blur-[10px] px-3 py-3 text-center transform translate-y-full group-hover:translate-y-0 transition-transform duration-300 rounded-b-lg">
           <button
             onClick={handleQuickAdd}
-            className="w-full rounded-lg bg-accent px-3 py-2 text-xs font-bold uppercase text-black transition hover:bg-accent/90"
+            className="w-full rounded-lg bg-accent px-3 py-3 text-xs sm:text-sm font-bold uppercase text-black transition hover:bg-accent/90"
           >
             Add to cart
           </button>
         </div>
       </div>
 
-      <div className="mb-3">
-        <h3 className="text-sm font-bold tracking-tight">{product.name}</h3>
-        <p className="text-xs text-gray-600 mt-0.5">{product.category}</p>
-        <div className="flex items-center gap-2.5 mt-2 flex-wrap">
+      <div className="mb-3 flex-1">
+        <h3 className="text-sm font-bold tracking-tight leading-tight text-black break-words overflow-hidden text-ellipsis line-clamp-2 whitespace-normal">{product.name}</h3>
+        <p className="text-[0.72rem] text-gray-600 mt-1 truncate">{product.category}</p>
+        <div className="flex items-center gap-2 flex-wrap mt-3">
           <span className="text-base font-bold">₹{product.price.toLocaleString('en-IN')}</span>
           {product.oldPrice && (
             <>

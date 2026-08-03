@@ -110,15 +110,44 @@ function CheckoutContent() {
 
     setIsProcessing(true);
     try {
+      console.log('Shipping Form Values:', addressData);
+      // Validate required shipping fields to avoid sending incomplete data
+      if (!addressData.fullName?.trim()) {
+        showToast('Please provide your full name in the shipping address', 'error');
+        setIsProcessing(false);
+        return;
+      }
+      if (!addressData.email?.trim()) {
+        showToast('Please provide your email in the shipping address', 'error');
+        setIsProcessing(false);
+        return;
+      }
+
+      const shipping = {
+        fullName: addressData.fullName.trim(),
+        email: addressData.email.trim(),
+        phone: addressData.phone.trim(),
+        address: addressData.address.trim(),
+        city: addressData.city.trim(),
+        state: addressData.state.trim(),
+        postalCode: addressData.postalCode.trim(),
+        country: addressData.country.trim(),
+      };
+
       const clerkToken = await session?.getToken?.().catch(() => null);
       const storedToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      // Do NOT use merchant_token when placing customer orders. Prefer Clerk token or stored auth token.
       const token = clerkToken || storedToken;
       if (!token) {
         throw new Error('Authentication required');
       }
 
       const idempotencyKey = paymentIdempotencyKey || buildIdempotencyKey();
+      const authSource = clerkToken ? 'clerk' : storedToken ? 'stored' : 'none';
+      console.info('[checkout] handlePaymentSubmit', {
+        paymentMethod,
+        shipping,
+        authSource,
+      });
       const commonHeaders = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -126,22 +155,32 @@ function CheckoutContent() {
       };
 
       if (paymentMethod === 'razorpay') {
-        // Create Razorpay order on backend
+        const createOrderBody = {
+          amount: total * 100,
+          items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+          shipping,
+        };
+        console.log('Checkout Payload:', createOrderBody);
+        console.info('[checkout] create-order payload:', createOrderBody);
         const orderResponse = await fetch(
           `${paymentApiBaseUrl}/payments/razorpay/create-order`,
           {
             method: 'POST',
             headers: commonHeaders,
-            body: JSON.stringify({
-              items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
-              shipping_address: addressData,
-            }),
+            body: JSON.stringify(createOrderBody),
           }
         );
 
         if (!orderResponse.ok) {
-          const errorData = await orderResponse.json().catch(() => null);
-          throw new Error(errorData?.error || 'Failed to create payment order');
+          const text = await orderResponse.text().catch(() => null);
+          let errorMsg = 'Failed to create payment order';
+          try {
+            const parsed = text ? JSON.parse(text) : null;
+            errorMsg = parsed?.error || parsed?.message || errorMsg;
+          } catch (e) {
+            errorMsg = text || errorMsg;
+          }
+          throw new Error(errorMsg);
         }
 
         const orderData = await orderResponse.json();
@@ -159,7 +198,7 @@ function CheckoutContent() {
           description: `Order for ₹${total}`,
           order_id: razorpay_order_id,
           prefill: {
-            name: `${addressData.firstName} ${addressData.lastName}`,
+            name: addressData.fullName,
             email: addressData.email,
             contact: addressData.phone,
           },
@@ -170,6 +209,14 @@ function CheckoutContent() {
           },
           handler: async (response: any) => {
             try {
+              const verifyBody = {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+                shipping,
+              };
+              console.info('[checkout] verify payload:', verifyBody);
               const verifyResponse = await fetch(
                 `${paymentApiBaseUrl}/payments/razorpay/verify`,
                 {
@@ -179,19 +226,20 @@ function CheckoutContent() {
                     Authorization: `Bearer ${token}`,
                     'Idempotency-Key': effectiveIdempotencyKey,
                   },
-                  body: JSON.stringify({
-                    razorpay_order_id: response.razorpay_order_id,
-                    razorpay_payment_id: response.razorpay_payment_id,
-                    razorpay_signature: response.razorpay_signature,
-                    items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
-                    shipping_address: addressData,
-                  }),
+                  body: JSON.stringify(verifyBody),
                 }
               );
 
               if (!verifyResponse.ok) {
-                const errorData = await verifyResponse.json().catch(() => null);
-                throw new Error(errorData?.error || 'Payment verification failed');
+                const text = await verifyResponse.text().catch(() => null);
+                let errorMsg = 'Payment verification failed';
+                try {
+                  const parsed = text ? JSON.parse(text) : null;
+                  errorMsg = parsed?.error || parsed?.message || errorMsg;
+                } catch (e) {
+                  errorMsg = text || errorMsg;
+                }
+                throw new Error(errorMsg);
               }
 
               clearCart();
@@ -212,20 +260,23 @@ function CheckoutContent() {
       }
 
       // Cash on Delivery flow
+      const codPayload = {
+        items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+        shipping,
+        paymentMethod: 'COD',
+        paymentStatus: 'PENDING',
+        paymentId: null,
+        razorpayOrderId: null,
+        razorpaySignature: null,
+      };
+      console.log('Checkout Payload:', codPayload);
+      console.info('[checkout] COD payload:', codPayload);
       const orderResponse = await fetch(
         `${paymentApiBaseUrl}/orders`,
         {
           method: 'POST',
           headers: commonHeaders,
-          body: JSON.stringify({
-            items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
-            shipping_address: addressData,
-            paymentMethod: 'COD',
-            paymentStatus: 'PENDING',
-            paymentId: null,
-            razorpayOrderId: null,
-            razorpaySignature: null,
-          }),
+          body: JSON.stringify(codPayload),
         }
       );
 
@@ -285,7 +336,7 @@ function CheckoutContent() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <p className="text-gray-600">Name</p>
-                      <p className="font-semibold">{addressData.firstName} {addressData.lastName}</p>
+                      <p className="font-semibold">{addressData.fullName}</p>
                     </div>
                     <div>
                       <p className="text-gray-600">Phone</p>
@@ -300,8 +351,8 @@ function CheckoutContent() {
                       <p className="font-semibold">{addressData.city}</p>
                     </div>
                     <div>
-                      <p className="text-gray-600">PIN Code</p>
-                      <p className="font-semibold">{addressData.pinCode}</p>
+                      <p className="text-gray-600">Postal Code</p>
+                      <p className="font-semibold">{addressData.postalCode}</p>
                     </div>
                   </div>
                   <button

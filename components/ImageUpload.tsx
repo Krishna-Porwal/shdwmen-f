@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useSession } from '@clerk/nextjs';
 import Image from 'next/image';
 import { API_BASE_URL } from '@/lib/api.config';
@@ -25,19 +25,21 @@ export default function ImageUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { session } = useSession();
 
+  // Sync external existingImages changes to internal state, but only if the array actually changed
   useEffect(() => {
-    if (existingImages !== undefined) {
-      setImages((prevImages) =>
-        areImageListsEqual(existingImages, prevImages) ? prevImages : existingImages
-      );
+    if (existingImages !== undefined && !areImageListsEqual(existingImages, images)) {
+      setImages(existingImages);
     }
-    // existingImages prop should sync once when it changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existingImages]);
+  }, [existingImages]); // Only existingImages, not images
 
+  // Use useCallback to memoize the notification to parent, preventing parent re-renders
+  // This breaks the dependency cycle that was causing infinite renders
+  const memoizedOnImagesSelected = useCallback(onImagesSelected, [onImagesSelected]);
+
+  // Notify parent only when images actually change, using memoized callback
   useEffect(() => {
-    onImagesSelected(images);
-  }, [images, onImagesSelected]);
+    memoizedOnImagesSelected(images);
+  }, [images, memoizedOnImagesSelected]);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;

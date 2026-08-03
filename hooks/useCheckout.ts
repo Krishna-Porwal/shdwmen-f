@@ -32,7 +32,7 @@ export function useCheckout() {
           body: JSON.stringify({
             amount: amount * 100,
             items,
-            shipping_address: shippingAddress,
+            shipping: shippingAddress,
           }),
         }
       );
@@ -70,7 +70,7 @@ export function useCheckout() {
             razorpay_payment_id: razorpayData.razorpay_payment_id,
             razorpay_signature: razorpayData.razorpay_signature,
             items,
-            shipping_address: shippingAddress,
+            shipping: shippingAddress,
           }),
         }
       );
@@ -105,7 +105,7 @@ export function useCheckout() {
           },
           body: JSON.stringify({
             items,
-            shipping_address: shippingAddress,
+            shipping: shippingAddress,
             paymentMethod: 'COD',
             paymentStatus: 'PENDING',
             paymentId: null,

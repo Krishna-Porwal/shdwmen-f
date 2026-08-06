@@ -8,6 +8,9 @@ import Footer from '@/components/Footer';
 export const metadata: Metadata = {
   title: 'SHDWMEN — Wear Your Identity',
   description: 'Premium streetwear for the modern shadow',
+  verification: {
+    google: 'vrtYGck1btHRTge396p3JuWR-OgoGwZ22tWk3bbeIsc',
+  },
 };
 
 export default function RootLayout({

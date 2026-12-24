@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
 import { useStore } from '@/store';
 import { useRouter } from 'next/navigation';
@@ -76,7 +77,7 @@ function CartContent() {
                 const product = productMap.get(item.productId);
                 return (
                   <div key={`${item.productId}-${item.size}`} className="grid grid-cols-[100px_1fr] sm:grid-cols-[120px_1fr] gap-4 p-4 sm:p-5 border border-gray-200 rounded-3xl items-center">
-                    <div className="relative w-full h-24 sm:h-28 rounded-3xl overflow-hidden bg-gray-100">
+                    <Link href={`/product/${item.productId}`} className="relative block w-full h-24 sm:h-28 rounded-3xl overflow-hidden bg-gray-100">
                       <Image
                         src={product?.image_url || product?.imgs?.[0] || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
                         alt={product?.name || `Product ${item.productId}`}
@@ -84,7 +85,7 @@ function CartContent() {
                         sizes="(max-width: 640px) 100vw, 120px"
                         className="object-cover"
                       />
-                    </div>
+                    </Link>
                     <div>
                       <p className="text-sm font-bold mb-1">{product?.name || `Item ${item.productId}`}</p>
                       <p className="text-xs text-gray-500 mb-3">Size: {item.size}</p>

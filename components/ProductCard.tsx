@@ -120,10 +120,11 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <button
           onClick={handleWishlist}
-          className={`absolute top-3 right-3 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 z-10 ${
+          aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+          className={`absolute top-3 right-3 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 z-10 ${
             isWishlisted
               ? 'bg-white'
-              : 'bg-white/92 hover:bg-white hover:scale-110'
+              : 'bg-white/90 hover:bg-white hover:scale-110'
           }`}
         >
           <svg
@@ -138,7 +139,8 @@ export default function ProductCard({ product }: ProductCardProps) {
           </svg>
         </button>
 
-        <div className="absolute bottom-0 left-0 right-0 bg-black/88 backdrop-blur-[10px] px-3 py-3 text-center transform translate-y-full group-hover:translate-y-0 transition-transform duration-300 rounded-b-lg">
+        {/* Mouse only: on a touch screen this would cover the picture the shopper is tapping. */}
+        <div className="hidden [@media(hover:hover)]:block absolute bottom-0 left-0 right-0 bg-black/88 backdrop-blur-[10px] px-3 py-3 text-center transform translate-y-full group-hover:translate-y-0 transition-transform duration-300 rounded-b-lg">
           <button
             onClick={handleQuickAdd}
             className="w-full rounded-lg bg-accent px-3 py-3 text-xs sm:text-sm font-bold uppercase text-black transition hover:bg-accent/90"

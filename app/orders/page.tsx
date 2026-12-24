@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useUser, RedirectToSignIn, useSession } from '@clerk/nextjs';
 import { useStore } from '@/store';
 import OrderStatusFlow from '@/components/OrderStatusFlow';
@@ -269,13 +270,13 @@ function OrdersContent({ userId }: { userId: string }) {
                 <div className="space-y-4 mb-6">
                   {(order.items || []).map((item, idx) => (
                     <div key={`${order.id}-${item.product_id}-${item.id || item.quantity}-${idx}`} className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-gray-200 bg-white p-4">
-                      <div className="w-full sm:w-24 h-32 sm:h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
+                      <Link href={`/product/${item.product_id}`} aria-label={`View ${item.product_name || 'product'}`} className="block w-full sm:w-24 h-32 sm:h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                         {item.product_image ? (
                           <img src={item.product_image} alt={item.product_name || 'Product'} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">No image</div>
                         )}
-                      </div>
+                      </Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                           <div>

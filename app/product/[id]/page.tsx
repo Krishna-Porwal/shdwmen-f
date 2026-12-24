@@ -39,6 +39,11 @@ export default function ProductDetailPage() {
         return;
       }
       setLoading(true);
+      // Moving to a related item must not keep the last item's size or photo.
+      setProduct(undefined);
+      setSelectedSize(null);
+      setMainImage(0);
+      setQuantity(1);
       const p = await getProductById(productId);
       setProduct(p);
       // no local wishlist state required; store selector keeps count accurate
@@ -441,11 +446,11 @@ export default function ProductDetailPage() {
             You Might Also Like
           </p>
           <h2 className="font-display text-3xl sm:text-4xl uppercase" style={{ letterSpacing: '0.04em' }}>
-            Related Products
+            Related Clothes
           </h2>
           <div className="w-10 h-0.5 bg-accent mt-3"></div>
         </div>
-        <div className="grid grid-cols-4 gap-4 sm:gap-6 md:grid-cols-3 sm:grid-cols-2 xs:grid-cols-1">
+        <div className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
           {relatedProducts.map((p) => (
             <Card3D key={p.id}>
               <ProductCard product={p} />

@@ -17,7 +17,8 @@ export default function Card3D({
 
   useEffect(() => {
     const card = cardRef.current;
-    if (!card) return;
+    // The tilt follows a mouse; on touch screens it would stick after a tap.
+    if (!card || !window.matchMedia('(hover: hover)').matches) return;
 
     const handleMouseMove = (e: MouseEvent) => {
       const rect = card.getBoundingClientRect();

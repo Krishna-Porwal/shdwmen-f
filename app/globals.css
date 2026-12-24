@@ -261,3 +261,39 @@
     @apply grid-cols-1;
   }
 }
+
+/* Price filter: two sliders share one track, so only the handles take the pointer. */
+.price-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.price-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 4px solid #fff;
+  background: #000;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+}
+.price-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 4px solid #fff;
+  background: #000;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+}
+.price-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}

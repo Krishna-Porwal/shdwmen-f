@@ -41,6 +41,8 @@ export default function ImageUpload({
     memoizedOnImagesSelected(images);
   }, [images, memoizedOnImagesSelected]);
 
+  const [uploadError, setUploadError] = useState('');
+
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files) return;
@@ -55,6 +57,7 @@ export default function ImageUpload({
       const filesArr = Array.from(files).slice(0, Math.max(0, maxImages - images.length));
       if (filesArr.length === 0) return;
 
+      setUploadError('');
       try {
         const formData = new FormData();
         filesArr.forEach((f) => formData.append('images', f));
@@ -73,20 +76,7 @@ export default function ImageUpload({
         if (!resp.ok) {
           const responseText = await resp.text().catch(() => 'Unable to read response body');
           console.error('[ImageUpload] upload failed', resp.status, resp.statusText, responseText);
-          Array.from(files).forEach((file) => {
-            if (images.length >= maxImages) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-              if (e.target?.result) {
-                const base64String = e.target.result as string;
-                setImages((prev) => {
-                  const next = [...prev, base64String].slice(0, maxImages);
-                  return next;
-                });
-              }
-            };
-            reader.readAsDataURL(file);
-          });
+          setUploadError(resp.status === 429 ? 'Too many uploads. Try again later.' : 'Upload failed. Use a JPG, PNG or WebP image and try again.');
           return;
         }
 
@@ -98,21 +88,7 @@ export default function ImageUpload({
         });
       } catch (err) {
         console.error('Upload error', err);
-        // fallback to base64 previews
-        Array.from(files).forEach((file) => {
-          if (images.length >= maxImages) return;
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            if (e.target?.result) {
-              const base64String = e.target.result as string;
-              setImages((prev) => {
-                const next = [...prev, base64String].slice(0, maxImages);
-                return next;
-              });
-            }
-          };
-          reader.readAsDataURL(file);
-        });
+        setUploadError('Upload failed. Check your connection and try again.');
       }
     })();
   };
@@ -144,6 +120,7 @@ export default function ImageUpload({
 
   return (
     <div className="space-y-4">
+      {uploadError && <p role="alert" className="mb-2 text-sm text-red-500">{uploadError}</p>}
       <label className="block text-sm text-gray-400 mb-2">
         Product Images {images.length}/{maxImages}
       </label>

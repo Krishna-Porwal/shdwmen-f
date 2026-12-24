@@ -251,8 +251,19 @@ function OrdersContent({ userId }: { userId: string }) {
                     <div>
                       <p className="text-xs text-gray-400 uppercase tracking-[0.18em]">Total</p>
                       <p className="font-semibold">₹{(order.totalAmount || order.total_amount || 0).toLocaleString('en-IN')}</p>
+                      {Number((order as any).shipping_fee) > 0 && (
+                        <p className="text-xs text-gray-500">includes ₹{Number((order as any).shipping_fee).toLocaleString('en-IN')} delivery</p>
+                      )}
                     </div>
                   </div>
+                </div>
+
+                <div className="mb-4 flex flex-wrap gap-4 text-sm font-semibold">
+                  <a href={`/messages?order=${order.id}`} className="underline">Need help with this order?</a>
+                  {order.status === 'delivered' &&
+                    Date.now() - new Date((order as any).delivered_at || 0).getTime() <= 7 * 86400000 && (
+                      <a href={`/messages?order=${order.id}&topic=return`} className="underline">Request a return</a>
+                    )}
                 </div>
 
                 <div className="space-y-4 mb-6">
@@ -416,6 +427,10 @@ function OrdersContent({ userId }: { userId: string }) {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="pb-10 text-center">
+        <a href="/messages" className="text-sm font-semibold underline">Need help with an order? Message us</a>
       </div>
 
       <ReviewModal

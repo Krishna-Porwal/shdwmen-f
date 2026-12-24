@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useStore } from '@/store';
 import { useRouter } from 'next/navigation';
-import { useUser, RedirectToSignIn } from '@clerk/nextjs';
+import PincodeCheck from '@/components/PincodeCheck';
 import { getProductsByIds } from '@/lib/products';
 import type { Product } from '@/types';
 
 function CartContent() {
+  const [delivery, setDelivery] = useState<number | null>(null);
   const router = useRouter();
-  const { cart, removeFromCart, updateCartQuantity, showToast } = useStore();
+  const { cart, removeFromCart, updateCartQuantity, showToast, refreshPrices } = useStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,10 +23,10 @@ function CartContent() {
         return;
       }
 
-      setLoading(true);
       const productIds = cart.map((item) => item.productId);
       const fetched = await getProductsByIds(productIds);
       setProducts(fetched);
+      refreshPrices(fetched);
       setLoading(false);
     };
 
@@ -36,7 +37,7 @@ function CartContent() {
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const tax = Number((subtotal * 0.05).toFixed(2));
-  const total = Number((subtotal + tax).toFixed(2));
+  const total = Number((subtotal + tax + (delivery || 0)).toFixed(2));
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -69,7 +70,7 @@ function CartContent() {
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1.5fr_0.9fr]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_0.9fr]">
             <div className="space-y-6">
               {cart.map((item) => {
                 const product = productMap.get(item.productId);
@@ -128,8 +129,10 @@ function CartContent() {
                   <span>₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
-                  <span>Shipping</span>
-                  <span className="font-semibold text-green-600">Free</span>
+                  <span>Delivery</span>
+                  <span className={delivery === 0 ? 'font-semibold text-green-600' : ''}>
+                    {delivery === null ? 'Check PIN code below' : delivery === 0 ? 'Free' : `₹${delivery.toLocaleString('en-IN')}`}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax (5%)</span>
@@ -141,6 +144,9 @@ function CartContent() {
                   <span>Total</span>
                   <span>₹{total.toLocaleString('en-IN')}</span>
                 </div>
+              </div>
+              <div className="mb-4 bg-white rounded-2xl">
+                <PincodeCheck items={cart.map((item) => ({ product_id: item.productId, quantity: item.quantity }))} onFee={setDelivery} />
               </div>
               <button onClick={handleCheckout} className="btn btn-primary w-full mb-3">
                 Proceed to Checkout
@@ -156,11 +162,7 @@ function CartContent() {
   );
 }
 
+// Anyone can look at their cart; signing in is asked for at checkout.
 export default function CartPage() {
-  const { user, isLoaded } = useUser();
-
-  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center">Loading...</div>;
-  if (!user) return <RedirectToSignIn />;
-
   return <CartContent />;
 }

@@ -5,6 +5,7 @@ import HeroCanvas from '@/components/HeroCanvas';
 import Card3D from '@/components/Card3D';
 import CategoryCollageCard from '@/components/CategoryCollageCard';
 import SkeletonSection from '@/components/SkeletonSection';
+import Newsletter from '@/components/Newsletter';
 import { getRandomProducts } from '@/lib/products';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,8 +25,10 @@ export default function Home() {
 
   useEffect(() => {
     const fetchProducts = async () => {
-      const products = await getRandomProducts(10);
-      setTrendingProducts(products.slice(0, 4));
+      // Comes back newest first; "trending" is what sells most.
+      const products = await getRandomProducts(100);
+      const bestSelling = [...products].sort((a: any, b: any) => Number(b.sold_count || 0) - Number(a.sold_count || 0));
+      setTrendingProducts(bestSelling.slice(0, 4));
       setNewArrivals(products.slice(0, 6));
       setLoadingProducts(false);
     };
@@ -95,7 +98,7 @@ export default function Home() {
 
   const campaignTitle = activeCampaign?.title || activeCampaign?.name || 'Limited Time Drop';
   const campaignHeadline = activeCampaign?.headline || activeCampaign?.title || 'Limited Time Drop';
-  const campaignOffer = activeCampaign?.offer_text || (activeCampaign?.discount_percent ? `UP TO ${activeCampaign.discount_percent}% OFF` : 'UP TO 50% OFF');
+  const campaignOffer = activeCampaign?.offer_text || (activeCampaign?.discount_percent ? `UP TO ${activeCampaign.discount_percent}% OFF` : 'Limited Time Drop');
   const campaignSubtitle = activeCampaign?.subtitle || activeCampaign?.description || 'Exclusive discounts on our most coveted pieces. The shadows don’t last forever.';
   const campaignButtonText = activeCampaign?.button_text || 'Grab The Deal';
   const campaignButtonLink = activeCampaign?.button_link || '/shop';
@@ -111,7 +114,7 @@ export default function Home() {
         <HeroCanvas />
         <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
           <p className="text-xs font-bold uppercase text-accent mb-5 animate-fadeUp" style={{ letterSpacing: '0.35em' }}>
-            New Drop — SS 2025
+            New Drop — SS 2027
           </p>
           <h1 className="font-display uppercase text-white leading-tight animate-fadeUp" style={{ 
             animationDelay: '0.15s', 
@@ -152,7 +155,7 @@ export default function Home() {
       {/* TICKER */}
       <div className="bg-accent py-2.5 overflow-hidden">
         <div className="inline-block whitespace-nowrap animate-ticker text-xs font-bold uppercase text-black" style={{ letterSpacing: '0.2em' }}>
-          New Collection 2025 &nbsp;★&nbsp; Free Shipping Over ₹999 &nbsp;★&nbsp; Limited Drop &nbsp;★&nbsp; Wear Your Identity &nbsp;★&nbsp; Shadow Culture &nbsp;★&nbsp; New Collection 2025 &nbsp;★&nbsp; Free Shipping Over ₹999 &nbsp;★&nbsp; Limited Drop &nbsp;★&nbsp; Wear Your Identity &nbsp;★&nbsp; Shadow Culture &nbsp;★&nbsp;
+          New Collection 2027 &nbsp;★&nbsp; Free Shipping Over ₹1,999 &nbsp;★&nbsp; Limited Drop &nbsp;★&nbsp; Wear Your Identity &nbsp;★&nbsp; Shadow Culture &nbsp;★&nbsp; New Collection 2027 &nbsp;★&nbsp; Free Shipping Over ₹1,999 &nbsp;★&nbsp; Limited Drop &nbsp;★&nbsp; Wear Your Identity &nbsp;★&nbsp; Shadow Culture &nbsp;★&nbsp;
         </div>
       </div>
 
@@ -172,24 +175,28 @@ export default function Home() {
               View All
             </button>
           </div>
-          <div className="flex gap-4 overflow-x-auto pb-4 hide-scrollbar sm:px-1 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
-            {collagesLoading ? (
-              <SkeletonSection variant="collage" count={4} />
-            ) : collections.length > 0 ? (
-              collections.map((collection, i) => (
-                <div key={collection.title} className="min-w-[220px] lg:min-w-0">
+          {collagesLoading ? (
+            <SkeletonSection variant="collage" count={4} />
+          ) : collections.length > 0 ? (
+            // The biggest collection gets the large tile. The grid fills any gaps left by other counts.
+            <div className="grid grid-flow-dense auto-rows-[200px] grid-cols-2 gap-3 sm:auto-rows-[260px] lg:auto-rows-[300px] lg:grid-cols-4 lg:gap-4">
+              {[...collections]
+                .filter((collection) => collection.collageImages?.some(Boolean))
+                .sort((x, y) => y.productCount - x.productCount)
+                .map((collection, i) => (
                   <CategoryCollageCard
+                    key={collection.title}
+                    layout={i === 0 ? 'hero' : i === 1 ? 'wide' : 'small'}
                     title={collection.title}
                     productCount={collection.productCount}
                     collageImages={collection.collageImages}
-                    onClick={() => router.push('/shop')}
+                    onClick={() => router.push(`/shop?collection=${encodeURIComponent(collection.title)}`)}
                   />
-                </div>
-              ))
-            ) : (
-              <div className="text-gray-600 py-12">No categories available.</div>
-            )}
-          </div>
+                ))}
+            </div>
+          ) : (
+            <div className="text-gray-600 py-12">No categories available.</div>
+          )}
         </div>
       </section>
 
@@ -220,18 +227,11 @@ export default function Home() {
               ))}
             </div>
           )}
-          <div className="mt-8 flex justify-center">
-            <button
-              onClick={() => router.push('/shop')}
-              className="btn btn-primary btn-lg"
-            >
-              See All
-            </button>
-          </div>
         </div>
       </section>
 
       {/* PROMO */}
+      {activeCampaign && (
       <section className="py-20 px-10">
         <div className="container">
           <div className="rounded-lg bg-black overflow-hidden relative min-h-80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 p-8 sm:p-12"
@@ -255,7 +255,7 @@ export default function Home() {
                 <p className="text-base text-white/70 mt-4 max-w-sm leading-relaxed">
                   {campaignSubtitle}
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-8 mb-8">
+                <div className={activeCampaign.end_date ? "grid grid-cols-3 gap-4 mt-8 mb-8 max-w-sm" : "hidden"}>
                   {['Hours', 'Minutes', 'Seconds'].map((label, index) => (
                     <div key={label}>
                       <div className="font-display text-3xl md:text-5xl text-white" style={{ letterSpacing: '0.04em' }}>
@@ -269,13 +269,14 @@ export default function Home() {
                 </div>
                 <button
                   onClick={() => router.push(campaignButtonLink)}
-                  className="btn btn-primary btn-lg"
+                  className={`btn btn-primary btn-lg ${activeCampaign.end_date ? '' : 'mt-8'}`}
                   disabled={campaignExpired}
                 >
                   {campaignExpired ? 'Campaign Ended' : campaignButtonText}
                 </button>
               </div>
 
+              {(showCampaignProducts || campaignExpired) && (
               <div className="flex-1 relative">
                 {showCampaignProducts ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 relative z-10">
@@ -287,16 +288,17 @@ export default function Home() {
                   </div>
                 ) : (
                   <div className="relative z-10 rounded-3xl border border-white/10 bg-white/5 p-10 text-center text-gray-300">
-                    {campaignExpired
-                      ? 'This drop has ended. Browse the collection for current offers.'
-                      : 'Campaign products are being loaded. Check back soon for the latest drop.'}
+                    This drop has ended. Browse the collection for current offers.
                   </div>
                 )}
               </div>
+              )}
             </div>
           </div>
         </div>
       </section>
+
+      )}
 
       {/* NEW ARRIVALS */}
       <section className="section">
@@ -315,7 +317,12 @@ export default function Home() {
             </button>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 sm:px-1">
-            {loadingProducts ? (
+            {!loadingProducts && newArrivals.length === 0 ? (
+              <p className="text-gray-600 py-8">
+                No products to show right now.{' '}
+                <button onClick={() => window.location.reload()} className="underline font-semibold">Try again</button>
+              </p>
+            ) : loadingProducts ? (
               <SkeletonSection count={6} className="min-w-full" />
             ) : (
               newArrivals.map((product) => (
@@ -335,13 +342,15 @@ export default function Home() {
         <div className="container">
           <div className="grid grid-cols-1 gap-8 text-center md:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: '🌑', title: 'PREMIUM FABRIC', desc: 'Curated materials that define edge and comfort' },
-              { icon: '🚀', title: 'FREE SHIPPING', desc: 'On all orders above ₹999 across India' },
-              { icon: '🔄', title: 'EASY RETURNS', desc: '30-day hassle-free returns & exchanges' },
-              { icon: '🔒', title: 'SECURE PAYMENT', desc: '256-bit encrypted checkout experience' },
+              { icon: 'M12 3l2.4 5 5.6.7-4.1 3.8 1.1 5.5L12 15.3 7 18l1.1-5.5L4 8.7 9.6 8z', title: 'PREMIUM FABRIC', desc: 'Curated materials that define edge and comfort' },
+              { icon: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', title: 'FREE SHIPPING', desc: 'On all orders above ₹1,999 across India' },
+              { icon: 'M4 10a8 8 0 0114-4l2 2M20 4v4h-4M20 14a8 8 0 01-14 4l-2-2M4 20v-4h4', title: '7-DAY RETURNS', desc: 'Return unworn items within 7 days of delivery' },
+              { icon: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3M12 14.5v2', title: 'SECURE PAYMENT', desc: '256-bit encrypted checkout experience' },
             ].map((item, i) => (
               <div key={i}>
-                <div className="text-4xl mb-3">{item.icon}</div>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="mx-auto mb-4 h-9 w-9 text-accent" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={item.icon} />
+                </svg>
                 <h3 className="font-display text-xl text-white uppercase mb-2" style={{ letterSpacing: '0.05em' }}>
                   {item.title}
                 </h3>
@@ -363,17 +372,7 @@ export default function Home() {
         <p className="text-base text-gray-600 mb-8">
           Get first access to drops, exclusive deals, and style inspiration.
         </p>
-        <form className="flex gap-3 max-w-md mx-auto flex-wrap">
-          <input
-            type="email"
-            placeholder="your@email.com"
-            className="flex-1 min-w-52 px-5 py-3.5 border border-gray-200 rounded-base outline-none text-sm focus:border-accent transition-all"
-            required
-          />
-          <button type="submit" className="btn btn-primary">
-            Subscribe
-          </button>
-        </form>
+        <Newsletter />
       </section>
     </div>
   );

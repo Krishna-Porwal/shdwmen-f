@@ -5,6 +5,7 @@ import { useMerchantStore } from '@/store';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api.config';
+import CustomerMessages from '@/components/CustomerMessages';
 import NotificationBell from '@/components/NotificationBell';
 
 interface DashboardStats {
@@ -178,6 +179,8 @@ export default function MerchantDashboard() {
         </div>
       ) : null}
 
+      <CustomerMessages />
+
       <div className="bg-gradient-to-r from-gray-900 to-gray-800 border border-gray-700 rounded-lg p-6 mb-10">
         <h2 className="text-xl font-bold text-white mb-4">Shop Information</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -195,7 +198,7 @@ export default function MerchantDashboard() {
           </div>
           <div>
             <p className="text-gray-400">Phone</p>
-            <p className="text-white font-semibold">{merchant.phone}</p>
+            <p className="text-white font-semibold">{merchant.phone || 'Add it in your profile'}</p>
           </div>
         </div>
         <Link
@@ -345,7 +348,7 @@ export default function MerchantDashboard() {
                         <p className="text-xs text-gray-500">{order.items?.length || 0} item(s)</p>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-gray-300">{order.customer_name}</td>
+                    <td className="py-3 px-4 text-gray-300">{(order as any).customer_account?.name || order.customer_name}</td>
                     <td className="py-3 px-4 text-gray-300">{order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0}</td>
                     <td className="py-3 px-4 text-gray-300 uppercase">{order.payment_method || 'cod'}</td>
                     <td className="py-3 px-4 text-gray-300">{order.status}</td>

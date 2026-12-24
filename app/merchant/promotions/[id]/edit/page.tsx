@@ -3,7 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getCampaignById, getMerchantCampaigns, updateCampaign } from '@/lib/api.config';
-import type { Campaign, Product } from '@/types';
+import type { Campaign } from '@/types';
+
+import DiscountedProducts from '@/components/DiscountedProducts';
+
+/** The calendar day in India for a saved date. */
+const indiaDay = (value?: string | null) =>
+  value ? new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : '';
+/** A sale runs from the first moment of its start day to the last of its end day. */
+const fromDay = (day: string, time: string) => (day ? `${day}T${time}+05:30` : '');
 
 export default function EditCampaignPage() {
   const params = useParams();
@@ -11,8 +19,7 @@ export default function EditCampaignPage() {
   const id = params?.id as string;
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +35,6 @@ export default function EditCampaignPage() {
         const campaigns = Array.isArray(merchantCampaigns?.data) ? merchantCampaigns.data : merchantCampaigns;
         const selectedCampaign = (campaigns as Campaign[]).find((item) => String(item.id) === String(id)) ?? currentCampaign;
         setCampaign(selectedCampaign || null);
-        setProducts((selectedCampaign?.products || []) as Product[]);
         setError(null);
       } catch (err: any) {
         setError(err.message || 'Failed to load campaign');
@@ -45,6 +51,12 @@ export default function EditCampaignPage() {
     if (!campaign) return;
 
     try {
+      const manual = campaign.product_selection_mode === 'manual';
+      const chosen = manual ? campaign.product_ids : campaign.selected_categories;
+      if (campaign.status === 'active' && !chosen?.length) {
+        setError('Choose at least one category or product, or the sale will not discount anything.');
+        return;
+      }
       setSaving(true);
       const payload = {
         name: campaign.name || campaign.title || 'Campaign',
@@ -62,9 +74,9 @@ export default function EditCampaignPage() {
         discount_type: campaign.discount_type || 'percent',
         discount_value: Number(campaign.discount_value ?? campaign.discount_percent ?? 0),
         banner_image: campaign.banner_image || null,
-        product_ids: campaign.product_ids || [],
-        selected_categories: campaign.selected_categories || [],
-        product_selection_mode: campaign.product_selection_mode || 'category',
+        product_ids: manual ? campaign.product_ids || [] : [],
+        selected_categories: manual ? [] : campaign.selected_categories || [],
+        product_selection_mode: manual ? 'manual' : 'category',
         status: campaign.status || 'draft',
         active: campaign.status === 'active' || campaign.active === true,
         start_date: campaign.start_date || null,
@@ -190,7 +202,6 @@ export default function EditCampaignPage() {
               <option value="draft">Draft</option>
               <option value="active">Active</option>
               <option value="paused">Paused</option>
-              <option value="scheduled">Scheduled</option>
             </select>
           </label>
           <label className="space-y-2 text-sm text-gray-700">
@@ -232,8 +243,8 @@ export default function EditCampaignPage() {
             <span className="font-medium">Start date</span>
             <input
               type="date"
-              value={campaign.start_date ? campaign.start_date.slice(0, 10) : ''}
-              onChange={(event) => setCampaign({ ...campaign, start_date: event.target.value })}
+              value={indiaDay(campaign.start_date)}
+              onChange={(event) => setCampaign({ ...campaign, start_date: fromDay(event.target.value, '00:00:00') })}
               className="w-full rounded-lg border border-gray-300 px-3 py-2"
             />
           </label>
@@ -241,17 +252,14 @@ export default function EditCampaignPage() {
             <span className="font-medium">End date</span>
             <input
               type="date"
-              value={campaign.end_date ? campaign.end_date.slice(0, 10) : ''}
-              onChange={(event) => setCampaign({ ...campaign, end_date: event.target.value })}
+              value={indiaDay(campaign.end_date)}
+              onChange={(event) => setCampaign({ ...campaign, end_date: fromDay(event.target.value, '23:59:59') })}
               className="w-full rounded-lg border border-gray-300 px-3 py-2"
             />
           </label>
         </div>
 
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-          <p className="font-medium text-gray-700">Connected products</p>
-          <p className="mt-1">{products.length > 0 ? products.map((product) => product.name).join(', ') : 'No products selected yet.'}</p>
-        </div>
+        <DiscountedProducts campaign={campaign} onChange={setCampaign} />
 
         <div className="flex justify-end">
           <button

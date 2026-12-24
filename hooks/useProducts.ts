@@ -9,6 +9,9 @@ export function useProducts(category?: string, search?: string, sortBy?: string)
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    // A slow reply for an earlier filter must not replace a newer one.
+    let outdated = false;
+
     // Clear previous timeout
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
@@ -54,14 +57,15 @@ export function useProducts(category?: string, search?: string, sortBy?: string)
         }
 
         const data = await response.json();
-        setProducts(Array.isArray(data) ? data : data?.products || []);
+        if (!outdated) setProducts(Array.isArray(data) ? data : data?.products || []);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
+        if (outdated) return;
         setError(message);
         console.error('Error fetching products:', message, err);
         setProducts([]);
       } finally {
-        setLoading(false);
+        if (!outdated) setLoading(false);
       }
     };
 
@@ -71,6 +75,7 @@ export function useProducts(category?: string, search?: string, sortBy?: string)
     }, search ? 300 : 0);
 
     return () => {
+      outdated = true;
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
       }

@@ -21,6 +21,8 @@ interface Store {
   removeFromWishlist: (productId: string | number) => void;
   isInWishlist: (productId: string | number) => boolean;
   clearWishlist: () => void;
+  setSaved: (cart: CartItem[], wishlist: WishlistItem[]) => void;
+  refreshPrices: (products: { id: string | number; price: number }[]) => void;
   
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   removeToast: (id: string) => void;
@@ -45,9 +47,27 @@ function persistCart(cart: CartItem[]) {
   }
 }
 
+function loadWishlist(): WishlistItem[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    return JSON.parse(localStorage.getItem('shdwmen_wishlist') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistWishlist(wishlist: WishlistItem[]) {
+  try {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem('shdwmen_wishlist', JSON.stringify(wishlist));
+  } catch (e) {
+    // ignore
+  }
+}
+
 export const useStore = create<Store>((set, get) => ({
   cart: loadCart(),
-  wishlist: [],
+  wishlist: loadWishlist(),
   toasts: [],
   
   addToCart: (item) => {
@@ -89,6 +109,23 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
   
+  // Saved cart prices go stale when a sale starts or ends.
+  refreshPrices: (products) => {
+    set((state) => {
+      const prices = new Map(products.map((p) => [p.id, Number(p.price)]));
+      let changed = false;
+      const cart = state.cart.map((item) => {
+        const price = prices.get(item.productId);
+        if (price === undefined || price === item.price) return item;
+        changed = true;
+        return { ...item, price };
+      });
+      if (!changed) return state;
+      persistCart(cart);
+      return { cart };
+    });
+  },
+
   clearCart: () => {
     set(() => {
       persistCart([]);
@@ -98,24 +135,35 @@ export const useStore = create<Store>((set, get) => ({
   
   addToWishlist: (productId) => {
     set((state) => {
-      if (!state.wishlist.find((w) => w.productId === productId)) {
-        return { wishlist: [...state.wishlist, { productId }] };
-      }
-      return state;
+      if (state.wishlist.find((w) => w.productId === productId)) return state;
+      const wishlist = [...state.wishlist, { productId }];
+      persistWishlist(wishlist);
+      return { wishlist };
     });
   },
   
   removeFromWishlist: (productId) => {
-    set((state) => ({
-      wishlist: state.wishlist.filter((w) => w.productId !== productId),
-    }));
+    set((state) => {
+      const wishlist = state.wishlist.filter((w) => w.productId !== productId);
+      persistWishlist(wishlist);
+      return { wishlist };
+    });
   },
   
   isInWishlist: (productId) => {
     return get().wishlist.some((w) => w.productId === productId);
   },
   
-  clearWishlist: () => set({ wishlist: [] }),
+  clearWishlist: () => {
+    persistWishlist([]);
+    set({ wishlist: [] });
+  },
+
+  setSaved: (cart, wishlist) => {
+    persistCart(cart);
+    persistWishlist(wishlist);
+    set({ cart, wishlist });
+  },
   
   showToast: (message, type = 'info') => {
     const id = Date.now().toString();

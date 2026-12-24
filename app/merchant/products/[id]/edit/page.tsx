@@ -37,7 +37,7 @@ export default function EditProductPage() {
           throw new Error('Authentication required');
         }
 
-        const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
+        const response = await fetch(`${API_BASE_URL}/products/${productId}?pricing=base`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

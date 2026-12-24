@@ -11,7 +11,7 @@ const addressSchema = z.object({
   address: z.string().min(5, 'Address must be at least 5 characters'),
   city: z.string().min(2, 'City must be at least 2 characters'),
   state: z.string().min(2, 'State must be at least 2 characters'),
-  postalCode: z.string().min(3, 'Postal code must be at least 3 characters'),
+  postalCode: z.string().regex(/^[0-9]{6}$/, 'PIN code must be 6 digits'),
   country: z.string().min(2, 'Country must be at least 2 characters'),
 });
 

@@ -29,6 +29,7 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
   const [reviewImages, setReviewImages] = useState<string[]>([]);
   const [imageError, setImageError] = useState('');
   const [localError, setLocalError] = useState('');
+  const [uploading, setUploading] = useState(false);
   const { session } = useSession();
   const hasReviewText = review.trim().length > 0;
   const hasReviewImages = reviewImages.length > 0;
@@ -41,7 +42,9 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
     setReviewImages(initialValues?.reviewImages || []);
     setLocalError('');
     setImageError('');
-  }, [open, initialValues]);
+    // Reset only when the form opens. The parent rebuilds initialValues on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const charCount = useMemo(() => review.length, [review]);
 
@@ -65,6 +68,8 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
       return;
     }
 
+    setUploading(true);
+    setImageError('');
     try {
       const formData = new FormData();
       files.slice(0, 4 - reviewImages.length).forEach((file) => formData.append('images', file));
@@ -85,7 +90,7 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
       }
 
       const uploaded = Array.isArray(data.images)
-        ? data.images.map((item: any) => item.optimizedUrl || item.url).filter((url: string) => typeof url === 'string')
+        ? data.images.map((item: any) => item.url || item.optimizedUrl).filter((url: string) => typeof url === 'string')
         : [];
 
       if (uploaded.length === 0) {
@@ -98,6 +103,8 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
     } catch (error) {
       console.error('Review image upload failed:', error);
       setImageError('Image upload failed. Please try again.');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -113,11 +120,6 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
 
     if (trimmedReview.length > 1000) {
       setLocalError('Review text should be no more than 1000 characters.');
-      return;
-    }
-
-    if (hasReviewText && !hasReviewImages) {
-      setLocalError('Please upload at least one image when submitting review text.');
       return;
     }
 
@@ -187,7 +189,7 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
             />
             <div className="mt-2 flex flex-col gap-1 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
               <span>{charCount}/1000 characters</span>
-              <span>Reviews with text also need at least one image.</span>
+              <span>Photos are optional.</span>
             </div>
           </div>
 
@@ -198,8 +200,10 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
               accept="image/*"
               multiple
               onChange={handleImageUpload}
+              disabled={uploading}
               className="w-full rounded-2xl border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-600"
             />
+            {uploading ? <p className="mt-2 text-sm text-gray-500">Uploading photos, please wait…</p> : null}
             {imageError ? <p className="mt-2 text-sm text-red-500">{imageError}</p> : null}
             {reviewImages.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -225,10 +229,10 @@ export default function ReviewModal({ open, loading, initialValues, onClose, onS
             <button
               type="button"
               onClick={submit}
-              disabled={loading}
+              disabled={loading || uploading}
               className="w-full sm:w-auto rounded-2xl bg-black px-5 py-4 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {loading ? 'Submitting...' : hasReviewText || hasReviewImages ? 'Submit review' : 'Submit rating'}
+              {uploading ? 'Uploading photos…' : loading ? 'Submitting...' : hasReviewText || hasReviewImages ? 'Submit review' : 'Submit rating'}
             </button>
           </div>
         </div>

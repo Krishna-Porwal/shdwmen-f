@@ -94,7 +94,7 @@ export async function getCampaigns(active?: boolean, categoryTop?: string, categ
 }
 
 export async function getCampaignById(id: string | number) {
-  return apiCall(`/campaigns/${id}`);
+  return merchantApiCall(`/campaigns/${id}`);
 }
 
 export async function getCategoryCollages() {

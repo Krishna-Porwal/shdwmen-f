@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { API_BASE_URL } from '@/lib/api.config';
 
 interface ProductAnalytics {
+  id: string;
   name: string;
   total_reviews: number;
   avg_rating: number;
@@ -51,7 +52,7 @@ export default function MerchantAnalytics() {
           return;
         }
 
-        const response = await fetch(`${API_BASE}/merchant/products`, {
+        const response = await fetch(`${API_BASE}/merchant/analytics/products`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -65,15 +66,15 @@ export default function MerchantAnalytics() {
 
         const data = await response.json();
         
-        // Transform product data to analytics format
         const analyticsData: ProductAnalytics[] = data.map((product: any) => ({
+          id: product.id,
           name: product.name,
-          total_reviews: product.review_count || 0,
-          avg_rating: product.avg_rating || 0,
-          units_sold: product.times_ordered || 0,
-          revenue: (product.price || 0) * (product.times_ordered || 0),
+          total_reviews: Number(product.total_reviews || 0),
+          avg_rating: Number(product.avg_rating || 0),
+          units_sold: Number(product.units_sold || 0),
+          revenue: Number(product.revenue || 0), // what customers actually paid for the items
         }));
-        
+
         setAnalytics(analyticsData);
 
         const totalRevenue = analyticsData.reduce((sum, item) => sum + Number(item.revenue), 0);
@@ -156,7 +157,7 @@ export default function MerchantAnalytics() {
               </thead>
               <tbody>
                 {analytics.slice(0, 8).map((product) => (
-                  <tr key={product.name} className="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
+                  <tr key={product.id} className="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
                     <td className="py-3 px-4 text-white">{product.name}</td>
                     <td className="py-3 px-4 text-gray-300">₹{Number(product.revenue).toLocaleString()}</td>
                     <td className="py-3 px-4 text-gray-300">{product.units_sold}</td>

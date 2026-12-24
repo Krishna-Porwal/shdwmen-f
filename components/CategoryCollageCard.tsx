@@ -1,66 +1,64 @@
 'use client';
 
+export type CollageLayout = 'hero' | 'wide' | 'small';
+
 interface CategoryCollageCardProps {
   title: string;
   productCount: number;
   collageImages: string[];
+  layout: CollageLayout;
   onClick?: () => void;
 }
 
-const cardPositions = [
-  'top-4 left-4 w-2/3 h-2/3 rotate-[-4deg] animate-float',
-  'top-10 right-4 w-1/2 h-1/2 rotate-[5deg] animate-float delay-150',
-  'bottom-8 left-8 w-1/2 h-1/2 rotate-[8deg] animate-float delay-300',
-  'bottom-6 right-10 w-2/3 h-2/3 rotate-[-7deg] animate-float delay-450',
-];
+// How many photos each tile shows, and its place in the section grid.
+const layouts = {
+  hero: { photos: 4, tile: 'col-span-2 row-span-2' },
+  wide: { photos: 3, tile: 'col-span-2' },
+  small: { photos: 2, tile: 'col-span-1' },
+};
 
-export default function CategoryCollageCard({ title, productCount, collageImages, onClick }: CategoryCollageCardProps) {
-  // Filter valid images only and take up to 4
-  const images = (collageImages || [])
-    .filter((img: string | null | undefined) => img && img.trim())
-    .slice(0, 4);
+function mosaic(layout: CollageLayout, count: number) {
+  if (layout === 'hero' && count === 4) return { grid: 'grid-cols-3 grid-rows-3', first: 'col-span-2 row-span-3' };
+  return { grid: ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-2 grid-rows-2'][count - 1], first: '' };
+}
 
-  // Don't render card if no valid images
-  if (images.length === 0) {
-    return null;
-  }
-
-  const displayedImages = [...images, ...Array(4 - images.length).fill('')].slice(0, 4);
+export default function CategoryCollageCard({ title, productCount, collageImages, layout, onClick }: CategoryCollageCardProps) {
+  const images = (collageImages || []).filter((img) => img && img.trim()).slice(0, layouts[layout].photos);
+  if (images.length === 0) return null;
+  const { grid, first } = mosaic(layout, images.length);
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="category-card group relative min-w-[310px] overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950 p-6 text-left shadow-[0_30px_80px_rgba(0,0,0,0.25)] transition-transform duration-500 hover:-translate-y-1 hover:shadow-[0_35px_100px_rgba(0,0,0,0.35)] lg:min-w-0"
+      aria-label={`${title}, ${productCount} ${productCount === 1 ? 'product' : 'products'}`}
+      className={`group relative block h-full w-full overflow-hidden rounded-2xl bg-slate-900 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${layouts[layout].tile}`}
     >
-      <div className="relative h-80 w-full sm:h-[28rem] overflow-hidden rounded-[2rem] bg-gradient-to-br from-black/90 via-slate-900 to-accent/10">
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-        {cardPositions.map((position, index) => {
-          const image = displayedImages[index];
-          return (
-            <div
-              key={index}
-              className={`absolute overflow-hidden rounded-3xl bg-slate-900/80 shadow-2xl transition-all duration-500 ease-out ${position}`}
-            >
-              {image ? (
-                <img
-                  src={image}
-                  alt={`${title} collage ${index + 1}`}
-                  className="h-full w-full object-cover object-center"
-                />
-              ) : (
-                <div className="h-full w-full bg-slate-900/80" />
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-6 text-white">
-        <p className="text-xs uppercase tracking-[0.35em] text-accent">{title}</p>
-        <h3 className="mt-3 text-2xl font-display uppercase leading-tight text-white">{title}</h3>
-        <p className="mt-3 text-sm text-gray-300">{productCount.toLocaleString()} products curated for this collection.</p>
-      </div>
+      <span className={`absolute inset-0 grid gap-1 ${grid}`}>
+        {images.map((image, index) => (
+          <span key={`${image}-${index}`} className={`relative min-h-0 overflow-hidden ${index === 0 ? first : ''}`}>
+            <img
+              src={image}
+              alt=""
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+            />
+          </span>
+        ))}
+      </span>
+      {/* Darkens only the bottom, so the title stays readable over any photo. */}
+      <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+      <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4 sm:p-5">
+        <span className="min-w-0">
+          <span className={`block font-display uppercase leading-tight text-white ${layout === 'hero' ? 'text-3xl sm:text-5xl' : 'text-xl sm:text-2xl'}`}>
+            {title}
+          </span>
+          <span className="mt-1 block text-xs text-gray-200">{productCount} {productCount === 1 ? 'product' : 'products'}</span>
+        </span>
+        <span aria-hidden="true" className="shrink-0 rounded-full bg-white px-3 py-2 text-xs font-bold uppercase text-black transition-colors group-hover:bg-accent">
+          <span className={layout === 'small' ? 'hidden lg:inline' : ''}>Shop </span>→
+        </span>
+      </span>
     </button>
   );
 }

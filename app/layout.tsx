@@ -4,6 +4,7 @@ import './globals.css';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import Footer from '@/components/Footer';
+import AccountSync from '@/components/AccountSync';
 
 export const metadata: Metadata = {
   title: 'SHDWMEN — Wear Your Identity',
@@ -28,6 +29,7 @@ export default function RootLayout({
       </head>
       <body className="font-body bg-white text-black overflow-x-hidden">
         <ClerkProviderWrapper>
+          <AccountSync />
           <Navbar />
           <main style={{ paddingTop: '72px' }}>{children}</main>
           <Footer />

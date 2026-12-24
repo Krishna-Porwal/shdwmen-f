@@ -5,6 +5,24 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useMerchantStore } from '@/store';
 import { useEffect, useState } from 'react';
 
+// Only decides what to show; the backend verifies the token on every request.
+function hasLiveMerchantToken() {
+  try {
+    const payload = localStorage.getItem('merchant_token')?.split('.')[1];
+    if (!payload) return false;
+    const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof exp === 'number' && exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function clearMerchantSession() {
+  localStorage.removeItem('merchant');
+  localStorage.removeItem('merchant_token');
+  localStorage.removeItem('merchant_user');
+}
+
 export default function MerchantLayout({
   children,
 }: {
@@ -18,8 +36,16 @@ export default function MerchantLayout({
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    if (isLoggedIn) return;
     if (window.location.pathname.includes('/merchant/login') || window.location.pathname.includes('/merchant/signup') || window.location.pathname.includes('/merchant-login')) return;
+
+    if (!hasLiveMerchantToken()) {
+      clearMerchantSession();
+      logout();
+      router.push('/merchant-login');
+      return;
+    }
+
+    if (isLoggedIn) return;
 
     const storedMerchant = localStorage.getItem('merchant');
     if (storedMerchant) {
@@ -35,11 +61,11 @@ export default function MerchantLayout({
     }
 
     router.push('/merchant-login');
-  }, [isLoggedIn, login, router]);
+  }, [isLoggedIn, login, logout, router, pathname]);
 
   const handleLogout = () => {
     logout();
-    localStorage.removeItem('merchant');
+    clearMerchantSession();
     router.push('/merchant-login');
   };
 
@@ -207,7 +233,8 @@ export default function MerchantLayout({
         </div>
       )}
       <div className={isLoggedIn ? (showBackButton ? 'pt-28' : 'pt-20') : ''}>
-        {children}
+        {/* Pages redirect when logged out, so they wait until the saved session is restored. */}
+        {isLoggedIn || !isMerchantPage ? children : <p className="p-10 text-gray-400">Loading…</p>}
       </div>
     </div>
   );

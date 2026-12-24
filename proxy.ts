@@ -6,8 +6,8 @@ const protectedRoutePatterns = [
   /^\/orders(?:\/|$)/,
   /^\/checkout(?:\/|$)/,
   /^\/wishlist(?:\/|$)/,
+  /^\/messages(?:\/|$)/,
   /^\/profile(?:\/|$)/,
-  /^\/merchant(?:\/|$)/,
   /^\/api\/(?:orders|cart|wishlist|users|merchant|tracking|reviews|payments|notifications|admin)(?:\/|$)/,
 ];
 

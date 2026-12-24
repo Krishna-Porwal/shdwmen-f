@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMerchantStore } from '@/store';
-import { API_BASE_URL } from '@/lib/api.config';
+import { API_BASE_URL, getMerchantCategories } from '@/lib/api.config';
 import ImageUpload from '@/components/ImageUpload';
 import { useSession } from '@clerk/nextjs';
 
@@ -221,6 +221,16 @@ export default function ProductForm({
   );
 
   // Effects
+  // Categories made on the Categories page can be picked here.
+  useEffect(() => {
+    getMerchantCategories()
+      .then((saved: any) => {
+        const names: string[] = (Array.isArray(saved) ? saved : []).map((item: any) => item.name);
+        setCategoryOptions((current) => Array.from(new Set([...current, ...names])));
+      })
+      .catch((err) => console.error('Failed to load categories', err));
+  }, []);
+
   useEffect(() => {
     const keys = activeAttributeKeys;
     setAttributes((prev) => {

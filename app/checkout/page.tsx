@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useStore } from '@/store';
 import { useUser, useSession, RedirectToSignIn } from '@clerk/nextjs';
 import { getProductsByIds } from '@/lib/products';
+import { describeDelivery, savePincode, useDeliveryQuote } from '@/lib/delivery';
 import { AddressForm, type AddressFormData } from '@/components/AddressForm';
 import { PaymentSelector, type PaymentMethodType } from '@/components/PaymentSelector';
 import type { Product } from '@/types';
@@ -17,7 +18,7 @@ declare global {
 
 function CheckoutContent() {
   const router = useRouter();
-  const { cart, clearCart, showToast } = useStore();
+  const { cart, clearCart, showToast, refreshPrices } = useStore();
   const { session } = useSession();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +27,12 @@ function CheckoutContent() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('razorpay');
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState<string | null>(null);
+
+  const delivery = useDeliveryQuote(
+    addressData?.postalCode || '',
+    cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+    paymentMethod === 'cod'
+  );
 
   const buildIdempotencyKey = () =>
     (globalThis.crypto && (globalThis.crypto as any).randomUUID)
@@ -53,11 +60,13 @@ function CheckoutContent() {
       const ids = cart.map((item) => item.productId);
       const fetched = await getProductsByIds(ids);
       setProducts(fetched);
+      refreshPrices(fetched);
       setLoading(false);
     };
 
     fetchCartProducts();
-  }, [cart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.map((item) => item.productId).join(',')]);
 
   if (cart.length === 0) {
     return (
@@ -74,7 +83,9 @@ function CheckoutContent() {
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const tax = Number((subtotal * 0.05).toFixed(2));
-  const total = Number((subtotal + tax).toFixed(2));
+  const shippingFee = delivery.quote?.fee ?? 0;
+  const total = Number((subtotal + tax + shippingFee).toFixed(2));
+  const canPay = Boolean(delivery.quote?.serviceable);
 
   const loadRazorpayScript = async (): Promise<void> => {
     if (typeof window === 'undefined') {
@@ -102,15 +113,15 @@ function CheckoutContent() {
 
   const handleAddressSubmit = (data: AddressFormData) => {
     setAddressData(data);
+    savePincode(data.postalCode);
     setStep('payment');
   };
 
   const handlePaymentSubmit = async () => {
-    if (!addressData) return;
+    if (!addressData || !canPay) return;
 
     setIsProcessing(true);
     try {
-      console.log('Shipping Form Values:', addressData);
       // Validate required shipping fields to avoid sending incomplete data
       if (!addressData.fullName?.trim()) {
         showToast('Please provide your full name in the shipping address', 'error');
@@ -142,12 +153,6 @@ function CheckoutContent() {
       }
 
       const idempotencyKey = paymentIdempotencyKey || buildIdempotencyKey();
-      const authSource = clerkToken ? 'clerk' : storedToken ? 'stored' : 'none';
-      console.info('[checkout] handlePaymentSubmit', {
-        paymentMethod,
-        shipping,
-        authSource,
-      });
       const commonHeaders = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -156,12 +161,11 @@ function CheckoutContent() {
 
       if (paymentMethod === 'razorpay') {
         const createOrderBody = {
-          amount: total * 100,
-          items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+          amount: Math.round(total * 100),
+          shipping_fee: shippingFee,
+          items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity, size: item.size })),
           shipping,
         };
-        console.log('Checkout Payload:', createOrderBody);
-        console.info('[checkout] create-order payload:', createOrderBody);
         const orderResponse = await fetch(
           `${paymentApiBaseUrl}/payments/razorpay/create-order`,
           {
@@ -172,6 +176,7 @@ function CheckoutContent() {
         );
 
         if (!orderResponse.ok) {
+          if (orderResponse.status === 409) delivery.refresh(); // the delivery charge changed
           const text = await orderResponse.text().catch(() => null);
           let errorMsg = 'Failed to create payment order';
           try {
@@ -192,7 +197,7 @@ function CheckoutContent() {
 
         const options = {
           key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-          amount: total * 100,
+          amount: orderData.amount,
           currency: 'INR',
           name: 'ShadowMen',
           description: `Order for ₹${total}`,
@@ -213,10 +218,9 @@ function CheckoutContent() {
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
-                items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+                items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity, size: item.size })),
                 shipping,
               };
-              console.info('[checkout] verify payload:', verifyBody);
               const verifyResponse = await fetch(
                 `${paymentApiBaseUrl}/payments/razorpay/verify`,
                 {
@@ -242,9 +246,15 @@ function CheckoutContent() {
                 throw new Error(errorMsg);
               }
 
+              const placed = await verifyResponse.json().catch(() => ({}));
               clearCart();
-              showToast('Payment successful! Order placed 🎉', 'success');
-              router.push('/success');
+              showToast(
+                verifyResponse.status === 202
+                  ? 'Payment received. Your order will appear in My Orders shortly.'
+                  : 'Payment successful! Order placed 🎉',
+                'success'
+              );
+              router.push(placed.order_id ? `/success?order=${placed.order_id}` : '/success');
             } catch (error) {
               console.error('Payment verification error:', error);
               showToast(error instanceof Error ? error.message : 'Payment verification failed', 'error');
@@ -261,16 +271,15 @@ function CheckoutContent() {
 
       // Cash on Delivery flow
       const codPayload = {
-        items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+        items: cart.map((item) => ({ product_id: item.productId, quantity: item.quantity, size: item.size })),
         shipping,
         paymentMethod: 'COD',
+        shipping_fee: shippingFee,
         paymentStatus: 'PENDING',
         paymentId: null,
         razorpayOrderId: null,
         razorpaySignature: null,
       };
-      console.log('Checkout Payload:', codPayload);
-      console.info('[checkout] COD payload:', codPayload);
       const orderResponse = await fetch(
         `${paymentApiBaseUrl}/orders`,
         {
@@ -281,13 +290,15 @@ function CheckoutContent() {
       );
 
       if (!orderResponse.ok) {
+        if (orderResponse.status === 409) delivery.refresh();
         const errorData = await orderResponse.json().catch(() => null);
         throw new Error(errorData?.error || 'Failed to place order');
       }
 
+      const placed = await orderResponse.json().catch(() => ({}));
       clearCart();
       showToast('Order placed successfully! Pay on delivery 🎉', 'success');
-      router.push('/success');
+      router.push(`/success?order=${placed.order_id || ''}`);
     } catch (error) {
       console.error('Payment error:', error);
       showToast(error instanceof Error ? error.message : 'Payment failed. Please try again.', 'error');
@@ -365,10 +376,13 @@ function CheckoutContent() {
 
                 <div className="bg-white rounded-3xl border border-gray-200 p-8">
                   <PaymentSelector selected={paymentMethod} onChange={setPaymentMethod} />
+                  <p role="status" className={`mt-4 text-sm ${delivery.error || delivery.quote?.serviceable === false ? 'text-red-600' : 'text-gray-600'}`}>
+                    {delivery.loading ? 'Checking delivery…' : delivery.error || (delivery.quote ? describeDelivery(delivery.quote) : '')}
+                  </p>
                   <button
                     onClick={handlePaymentSubmit}
                     className="w-full mt-6 bg-black text-white py-3 px-4 rounded-lg font-semibold hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={isProcessing}
+                    disabled={isProcessing || !canPay}
                   >
                     {isProcessing
                       ? 'Processing...'
@@ -376,6 +390,11 @@ function CheckoutContent() {
                         ? `Place Order - ₹${total.toLocaleString('en-IN')}`
                         : `Complete Payment - ₹${total.toLocaleString('en-IN')}`}
                   </button>
+                  <p className="mt-3 text-center text-xs text-gray-500">
+                    By ordering you agree to our <a href="/terms" target="_blank" className="underline">Terms</a>,{' '}
+                    <a href="/privacy" target="_blank" className="underline">Privacy Policy</a> and{' '}
+                    <a href="/returns" target="_blank" className="underline">7-day Return Policy</a>.
+                  </p>
                 </div>
               </div>
             )}
@@ -401,6 +420,10 @@ function CheckoutContent() {
               <div className="flex justify-between text-sm">
                 <span>Subtotal</span>
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>Delivery</span>
+                <span>{!delivery.quote?.serviceable ? 'Enter your address' : shippingFee === 0 ? 'Free' : `₹${shippingFee.toLocaleString('en-IN')}`}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Tax (5%)</span>

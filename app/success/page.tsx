@@ -1,9 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function SuccessPage() {
   const router = useRouter();
+  const [orderId, setOrderId] = useState('');
+  useEffect(() => setOrderId(new URLSearchParams(window.location.search).get('order') || ''), []);
 
   return (
     <div className="w-full pt-[72px] min-h-screen flex items-center justify-center text-center px-4">
@@ -28,9 +31,9 @@ export default function SuccessPage() {
           THANK YOU!
         </h1>
         <p className="text-base text-gray-600 mb-2">Your order has been placed successfully.</p>
-        <p className="text-sm text-accent font-bold mb-8">Order #SHDW-2025-0042</p>
+        <p className="text-sm text-accent font-bold mb-8">{orderId ? `Order #${orderId.slice(0, 8).toUpperCase()}` : 'Payment received'}</p>
         <p className="text-base text-gray-600 max-w-md mx-auto mb-12 leading-relaxed">
-          You'll receive an email confirmation shortly. Your shadow arrives in 2–5 business days.
+          Follow its progress in My Orders.
         </p>
 
         <div className="flex gap-4 flex-wrap justify-center">

@@ -11,6 +11,7 @@ function WishlistContent() {
   const { wishlist, removeFromWishlist, addToCart, showToast } = useStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sizes, setSizes] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchWishlistProducts = async () => {
@@ -31,15 +32,16 @@ function WishlistContent() {
   }, [wishlist]);
 
   const handleAddToCart = (product: Product) => {
-    const availableSizes = getAvailableSizes(product);
-    const defaultSize = availableSizes[0];
-    if (!defaultSize) {
-      showToast('Please select a size before adding to cart', 'error');
+    // A product with a single size needs no choice.
+    const options = getAvailableSizes(product);
+    const size = options.length === 1 ? options[0] : sizes[String(product.id)];
+    if (!size) {
+      showToast(options.length ? 'Please choose a size first' : 'This item has no sizes available', 'error');
       return;
     }
     addToCart({
       productId: product.id,
-      size: defaultSize,
+      size,
       quantity: 1,
       price: product.price,
     });
@@ -99,6 +101,26 @@ function WishlistContent() {
                   <div className="flex items-center justify-between mb-5">
                     <span className="font-bold">₹{product.price.toLocaleString('en-IN')}</span>
                     {product.discount && <span className="text-xs font-bold text-danger">{product.discount}% OFF</span>}
+                  </div>
+                  <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={`Size for ${product.name}`}>
+                    {getAvailableSizes(product).map((size) => {
+                      const soldOut = product.size_stock?.find((item) => item.size === size)?.stock === 0;
+                      const chosen = sizes[String(product.id)] === size || getAvailableSizes(product).length === 1;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={soldOut}
+                          aria-pressed={chosen}
+                          onClick={() => setSizes((current) => ({ ...current, [String(product.id)]: size }))}
+                          className={`min-w-10 rounded-lg border px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through ${
+                            chosen ? 'border-black bg-black text-white' : 'border-gray-300'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="grid gap-3">
                     <button

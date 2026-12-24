@@ -4,6 +4,7 @@ import { getCategoryCollages } from '@/lib/api.config';
 type CollageCollection = {
   title: string;
   productCount: number;
+  productIds?: string[];
   collageImages: string[];
 };
 

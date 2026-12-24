@@ -52,6 +52,8 @@ export default function MerchantOrders() {
                 shippingDetails: order.shipping_details || order.shipping_address || order.address_snapshot || {},
                 items: order.items || [],
                 totalAmount: Number(order.total_amount || 0),
+                shippingFee: Number(order.shipping_fee || 0),
+                shiprocketOrderId: order.shiprocket_order_id || '',
                 status: order.status as Order['status'],
                 payment_method: order.payment_method || 'cod',
                 createdAt: order.created_at,
@@ -69,11 +71,24 @@ export default function MerchantOrders() {
     fetchOrders();
   }, [isLoggedIn, router, session, merchant]);
 
+  const sendToShiprocket = async (orderId: string) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/shipping/orders/${orderId}/shiprocket`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localStorage.getItem('merchant_token')}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not send the order');
+      setOrders((current) => current.map((o) => (o.id === orderId ? ({ ...o, shiprocketOrderId: data.shiprocket_order_id } as any) : o)));
+    } catch (error) {
+      alert((error as Error).message);
+    }
+  };
+
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
       order.id.includes(searchTerm) ||
-      (order.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (order.userEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      JSON.stringify([order.customerAccount, order.shippingDetails]).toLowerCase().includes(searchTerm.toLowerCase()) ||
       JSON.stringify(order.items || []).toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || order.status === filterStatus;
     const matchesPayment = filterPayment === 'all' || (order.payment_method || 'cod') === filterPayment;
@@ -97,7 +112,9 @@ export default function MerchantOrders() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to update order status');
+        const data = await response.json().catch(() => ({}));
+        window.alert(data.error || 'Failed to update order status');
+        return;
       }
 
       setOrders((current) =>
@@ -254,12 +271,24 @@ export default function MerchantOrders() {
                       >
                         View Details
                       </Link>
-                      <button
-                        onClick={() => setModalOrderId(order.id)}
-                        className="px-3 py-1 text-xs bg-red-600 text-white hover:bg-red-700 rounded"
-                      >
-                        Cancel
-                      </button>
+                      {(order as any).shiprocketOrderId ? (
+                        <span className="text-xs text-green-400">In Shiprocket</span>
+                      ) : !['cancelled', 'returned', 'refunded', 'delivered'].includes(order.status) && (
+                        <button
+                          onClick={() => sendToShiprocket(order.id)}
+                          className="px-3 py-1 text-xs bg-blue-600 text-white hover:bg-blue-700 rounded whitespace-nowrap"
+                        >
+                          Send to Shiprocket
+                        </button>
+                      )}
+                      {['pending', 'confirmed', 'packed', 'dispatched', 'out_for_delivery'].includes(order.status) && (
+                        <button
+                          onClick={() => setModalOrderId(order.id)}
+                          className="px-3 py-1 text-xs bg-red-600 text-white hover:bg-red-700 rounded"
+                        >
+                          Cancel
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -296,11 +325,14 @@ export default function MerchantOrders() {
                 body: JSON.stringify({ status: 'cancelled', cancelReason: reasonText || reasonType, cancelReasonType: reasonType }),
               });
 
-              if (!response.ok) throw new Error('Failed to cancel order');
-              setOrders((cur) => cur.filter((o) => o.id !== modalOrderId));
+              if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to cancel order');
+              }
+              setOrders((cur) => cur.map((o) => (o.id === modalOrderId ? { ...o, status: 'cancelled' } : o)));
               setModalOrderId(null);
             } catch (err) {
-              console.error('Merchant cancel failed', err);
+              window.alert((err as Error).message);
             }
           }}
         />

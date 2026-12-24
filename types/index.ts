@@ -140,6 +140,7 @@ export type MerchantProduct = Product & {
 };
 
 export type Order = {
+  shippingFee?: number;
   id: string;
   merchantId?: string;
   seller_name?: string;
@@ -217,6 +218,8 @@ export type ProductReview = {
   reviewImages?: string[];
   isVerifiedPurchase?: boolean;
   createdAt: string;
+  replies?: Array<{ id: string; message: string; createdAt?: string }>;
+  helpfulCount?: number;
 };
 
 export type MerchantMessage = {

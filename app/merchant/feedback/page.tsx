@@ -44,8 +44,8 @@ export default function MerchantFeedback() {
 
   const filteredReviews = reviews.filter((review) => {
     const matchesSearch =
-      review.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      review.comment.toLowerCase().includes(searchTerm.toLowerCase());
+      (review.userName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (review.comment || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesRating = filterRating === 'all' || review.rating.toString() === filterRating;
     return matchesSearch && matchesRating;
   });
@@ -63,20 +63,6 @@ export default function MerchantFeedback() {
   const lowestRated = [...reviews].sort((a, b) => a.rating - b.rating)[0];
   const highestRated = [...reviews].sort((a, b) => b.rating - a.rating)[0];
 
-  const handleDeleteReview = async (reviewId: string) => {
-    try {
-      const token = localStorage.getItem('merchant_token');
-      const response = await fetch(`${API_BASE_URL}/reviews/${reviewId}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error('Failed to delete review');
-      setReviews((current) => current.filter((review) => review.id !== reviewId));
-    } catch (error) {
-      console.error('Delete review error', error);
-    }
-  };
-
   const handleReply = async (reviewId: string) => {
     const message = replyText[reviewId]?.trim();
     if (!message) return;
@@ -92,10 +78,13 @@ export default function MerchantFeedback() {
         body: JSON.stringify({ message }),
       });
       if (!response.ok) throw new Error('Failed to reply');
+      setReviews((current: any[]) => current.map((review) => review.id === reviewId
+        ? { ...review, replies: [...(review.replies || []), { id: Date.now().toString(), message }] }
+        : review));
       setReplyText((current) => ({ ...current, [reviewId]: '' }));
       setSelectedReview(null);
     } catch (error) {
-      console.error('Reply error', error);
+      window.alert('Could not send the reply. Please try again.');
     }
   };
 
@@ -235,17 +224,15 @@ export default function MerchantFeedback() {
                     {new Date(review.createdAt).toLocaleDateString()} • Product ID: {review.productId}
                   </p>
                 </div>
-                <button
-                  onClick={() => handleDeleteReview(review.id)}
-                  className="px-3 py-1 text-xs bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors rounded whitespace-nowrap"
-                >
-                  Delete
-                </button>
               </div>
 
               <p className="text-gray-300 text-sm bg-gray-800 p-3 rounded mb-4">
                 {review.comment}
               </p>
+
+              {(review.replies || []).map((reply) => (
+                <p key={reply.id} className="text-gray-400 text-sm border-l-2 border-accent pl-3 mb-3">Your reply: {reply.message}</p>
+              ))}
 
               <button
                 onClick={() => setSelectedReview(selectedReview === review.id ? null : review.id)}

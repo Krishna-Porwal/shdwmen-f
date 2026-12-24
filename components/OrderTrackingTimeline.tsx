@@ -24,7 +24,7 @@ export default function OrderTrackingTimeline({ order }: { order: Order }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between mb-5">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-gray-400">Tracking timeline</p>
-          <h3 className="text-lg sm:text-xl font-semibold text-black mt-1">Amazon-style progress</h3>
+          <h3 className="text-lg sm:text-xl font-semibold text-black mt-1">SHDWMEN Progress</h3>
         </div>
         <div className="text-sm text-gray-500">
           Estimated delivery: {order.estimated_delivery_date ? new Date(order.estimated_delivery_date).toLocaleDateString() : 'To be updated'}

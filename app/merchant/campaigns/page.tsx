@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getMerchantCampaigns, createCampaign, updateCampaign, deactivateCampaign } from '@/lib/api.config';
 import type { Campaign } from '@/types';
+import { API_BASE_URL } from '@/lib/api.config';
+import { downloadCsvFromJson } from '@/lib/downloadCsv';
 
 export default function MerchantCampaignsPage() {
   const router = useRouter();
@@ -78,6 +80,21 @@ export default function MerchantCampaignsPage() {
     }
   };
 
+  const downloadSubscribers = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/newsletter`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('merchant_token')}` },
+      });
+      if (!response.ok) throw new Error('Failed to load subscribers');
+      const rows = await response.json();
+      if (!rows.length) return setError('Nobody has subscribed yet.');
+      setError(null);
+      downloadCsvFromJson('subscribers.csv', rows, ['email', 'created_at']);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load subscribers');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -85,12 +102,17 @@ export default function MerchantCampaignsPage() {
           <h1 className="text-2xl font-semibold text-gray-900">Campaigns</h1>
           <p className="text-sm text-gray-600">Manage sale campaigns for the homepage Limited Time Drop section.</p>
         </div>
-        <button
-          onClick={handleCreate}
-          className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white"
-        >
-          New campaign
-        </button>
+        <div className="flex gap-2">
+          <button onClick={downloadSubscribers} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900">
+            Download subscribers
+          </button>
+          <button
+            onClick={handleCreate}
+            className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white"
+          >
+            New campaign
+          </button>
+        </div>
       </div>
 
       {error ? <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
@@ -129,6 +151,9 @@ export default function MerchantCampaignsPage() {
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-gray-600">{campaign.offer_text || campaign.description || 'No description yet.'}</p>
+                  {!(campaign as any).products?.length && (
+                    <p className="mt-1 text-sm text-amber-700">No products selected, so this sale changes no prices. Press Edit to choose.</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMerchantStore } from '@/store';
@@ -9,10 +9,14 @@ import { API_BASE_URL } from '@/lib/api.config';
 export default function MerchantLogin() {
   const router = useRouter();
   const { login } = useMerchantStore();
-  const [username, setUsername] = useState('omshdw');
-  const [password, setPassword] = useState('14082004');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  // Text typed before the page is ready would be lost, so the form waits.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   const isWindowAvailable = typeof window !== 'undefined';
   const apiBaseUrlOrigin = (() => {
@@ -49,7 +53,7 @@ export default function MerchantLogin() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
 
       if (!response.ok) {
@@ -78,7 +82,7 @@ export default function MerchantLogin() {
       login(merchantData);
       router.push('/merchant/dashboard');
     } catch (err) {
-      setError('An error occurred. Please try again.');
+      setError('Cannot reach the server. Check that the backend is running, then try again.');
       console.error(err);
       setLoading(false);
     }
@@ -91,7 +95,7 @@ export default function MerchantLogin() {
           <h1 className="text-3xl font-bold mb-2">Merchant Login</h1>
           <p className="text-gray-400 mb-6">Access your merchant dashboard</p>
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form method="post" onSubmit={handleLogin} className="space-y-4">
             {apiConfigurationWarning && (
               <div className="bg-yellow-900/20 border border-yellow-700 text-yellow-200 p-3 rounded">
                 {apiConfigurationWarning}
@@ -107,29 +111,39 @@ export default function MerchantLogin() {
               <label className="block text-sm font-medium mb-2">Username</label>
               <input
                 type="text"
+                name="username"
+                autoComplete="username"
+                required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
                 placeholder="Enter username"
-                disabled={loading}
+                disabled={!ready || loading}
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium mb-2">Password</label>
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-gray-800 border border-gray-700 rounded px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
                 placeholder="Enter password"
-                disabled={loading}
+                disabled={!ready || loading}
               />
+              <label className="mt-2 flex items-center gap-2 text-sm text-gray-400">
+                <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+                Show password
+              </label>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={!ready || loading}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white font-semibold py-2 px-4 rounded transition"
             >
               {loading ? 'Logging in...' : 'Login'}

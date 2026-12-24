@@ -3,12 +3,14 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useMerchantStore } from '@/store';
-import { useOrderStore } from '@/store';
+import { API_BASE_URL } from '@/lib/api.config';
+import type { MerchantMessage } from '@/types';
 import { useRouter } from 'next/navigation';
 
 export default function MerchantMessages() {
   const { merchant, isLoggedIn } = useMerchantStore();
-  const { messages, addReply, updateMessageStatus } = useOrderStore();
+  const [messages, setMessages] = useState<MerchantMessage[]>([]);
+  const [error, setError] = useState('');
   const router = useRouter();
   const [filterStatus, setFilterStatus] = useState('all');
   const [selectedMessage, setSelectedMessage] = useState<string | null>(null);
@@ -21,27 +23,44 @@ export default function MerchantMessages() {
     }
   }, [isLoggedIn, router]);
 
+  const call = async (path: string, method = 'GET', body?: unknown) => {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('merchant_token')}` },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  };
+
+  const run = async (action?: () => Promise<unknown>) => {
+    try {
+      await action?.();
+      setMessages(await call('/messages/merchant'));
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Request failed');
+    }
+  };
+
+  useEffect(() => {
+    if (isLoggedIn) run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn]);
+
   const filteredMessages = messages.filter((msg) => {
-    const matchesSearch =
-      msg.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      msg.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      msg.message.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = `${msg.userName} ${msg.subject} ${msg.message}`.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || msg.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
   const handleReply = (messageId: string) => {
     if (!replyText.trim()) return;
-
-    addReply(messageId, {
-      id: Date.now().toString(),
-      sender: 'merchant',
-      message: replyText,
-      createdAt: new Date().toISOString(),
+    run(async () => {
+      await call(`/messages/${messageId}/reply`, 'POST', { message: replyText });
+      setReplyText('');
     });
-
-    updateMessageStatus(messageId, 'replied');
-    setReplyText('');
   };
 
   const getStatusColor = (status: string) => {
@@ -67,6 +86,8 @@ export default function MerchantMessages() {
         </h1>
         <p className="text-gray-400">Communicate with your customers</p>
       </div>
+
+      {error && <p className="mb-4 text-red-400">{error}</p>}
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -121,7 +142,10 @@ export default function MerchantMessages() {
           filteredMessages.map((message) => (
             <div key={message.id} className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
               <div
-                onClick={() => setSelectedMessage(selectedMessage === message.id ? null : message.id)}
+                onClick={() => {
+                  setSelectedMessage(selectedMessage === message.id ? null : message.id);
+                  setReplyText(''); // a draft must not follow to another customer
+                }}
                 className="p-6 hover:bg-gray-800/50 transition-colors cursor-pointer"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -189,7 +213,7 @@ export default function MerchantMessages() {
                         </button>
                         <button
                           onClick={() => {
-                            updateMessageStatus(message.id, 'closed');
+                            run(() => call(`/messages/${message.id}/close`, 'PATCH'));
                             setSelectedMessage(null);
                           }}
                           className="px-6 py-2 border border-gray-700 text-gray-300 hover:border-accent hover:text-accent transition-colors"

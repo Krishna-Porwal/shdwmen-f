@@ -54,6 +54,8 @@ export default function MerchantOrderDetailPage() {
           totalAmount: Number(data.total_amount || 0),
           status: data.status,
           createdAt: data.created_at,
+          payment_method: data.payment_method || 'cod',
+          shippingFee: Number(data.shipping_fee || 0),
           shippingAddress: data.shipping_details || data.shipping_address || {
             name: '',
             email: '',
@@ -132,14 +134,14 @@ export default function MerchantOrderDetailPage() {
             </div>
             <div>
               <p className="text-gray-400">Shipping Details</p>
-              <p>{order.shippingAddress?.name || ''}</p>
+              <p>{order.shippingAddress?.name || (order.shippingAddress as any)?.fullName || ''}</p>
               <p>{order.shippingAddress?.address}</p>
-              <p>{order.shippingAddress?.city}, {order.shippingAddress?.state} {order.shippingAddress?.pinCode}</p>
+              <p>{order.shippingAddress?.city}, {order.shippingAddress?.state} {order.shippingAddress?.pinCode || (order.shippingAddress as any)?.postalCode || (order.shippingAddress as any)?.pincode}</p>
               <p>{order.shippingAddress?.phone}</p>
             </div>
             <div>
               <p className="text-gray-400">Payment Method</p>
-              <p>{order.shippingAddress?.paymentMethod || 'COD'}</p>
+              <p>{order.payment_method === 'cod' ? 'Cash on delivery: collect payment' : 'Paid online: do not collect cash'}</p>
             </div>
           </div>
         </div>
@@ -154,6 +156,10 @@ export default function MerchantOrderDetailPage() {
             <div className="flex justify-between">
               <span>Placed</span>
               <span>{new Date(order.createdAt || order.created_at || '').toLocaleDateString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Delivery charge</span>
+              <span>₹{Number((order as any).shippingFee || 0).toLocaleString('en-IN')}</span>
             </div>
             <div className="flex justify-between">
               <span>Total Amount</span>

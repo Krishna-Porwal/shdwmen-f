@@ -1,10 +1,12 @@
 'use client';
 
+import PincodeCheck from '@/components/PincodeCheck';
+import ZoomImage from '@/components/ZoomImage';
 import Image from 'next/image';
 import { getProductById, getRelatedProducts, getAvailableSizes } from '@/lib/products';
 import { useStore } from '@/store';
 import ProductCard from '@/components/ProductCard';
-import ReviewImageGallery from '@/components/ReviewImageGallery';
+import ProductReviews from '@/components/ProductReviews';
 import Card3D from '@/components/Card3D';
 import AccordionItem from '@/components/AccordionItem';
 import { useParams, useRouter } from 'next/navigation';
@@ -138,15 +140,23 @@ export default function ProductDetailPage() {
     ...(product.subcategory ? [{ label: 'Subcategory', value: product.subcategory }] : []),
     ...(product.sizes?.length ? [{ label: 'Sizes', value: product.sizes.join(', ') }] : []),
     ...(product.colors?.length ? [{ label: 'Colors', value: product.colors.join(', ') }] : []),
-    ...(typeof product.is_sponsored === 'boolean' ? [{ label: 'Sponsored', value: product.is_sponsored ? 'Yes' : 'No' }] : []),
-    ...(typeof product.status === 'string' ? [{ label: 'Status', value: product.status.replace(/_/g, ' ') }] : []),
-    ...(product.estimated_delivery_days ? [{ label: 'Shipping days', value: `${product.estimated_delivery_days} day${product.estimated_delivery_days === 1 ? '' : 's'}` }] : []),
     ...(product.size_stock?.length ? [{ label: 'Size stock', value: product.size_stock.map((item) => `${item.size}: ${item.stock}`).join(', ') }] : []),
     ...Object.entries(product.attributes || {}).map(([key, value]) => ({
       label: key.replace(/_/g, ' ').replace(/\b\w/g, (chr) => chr.toUpperCase()),
       value: String(value),
     })),
   ].filter((item) => item.value.trim());
+
+  const shareProduct = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) return await navigator.share({ title: product?.name, url });
+      await navigator.clipboard.writeText(url);
+      showToast('Link copied', 'success');
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') showToast('Could not share this page', 'error');
+    }
+  };
 
   const mrp = product?.oldPrice ?? product?.mrp;
   const discountValue = typeof product?.discount === 'number'
@@ -171,18 +181,13 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto py-8 lg:py-12 px-4 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
           {/* GALLERY */}
-          <div className="order-2 lg:order-1">
+          <div>
             <div className="aspect-[3/4] rounded-lg overflow-hidden bg-gray-100 mb-4 relative group w-full">
-              <Image
-                src={(product.imgs?.[mainImage] || product.image_url || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80')}
+              <ZoomImage
+                key={mainImage}
+                src={product.imgs?.[mainImage] || product.image_url || 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80'}
                 alt={product.name}
-                fill
-                className="object-cover w-full h-full group-hover:scale-106 transition-transform duration-500"
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 500px"
               />
-              <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2.5 py-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-                🔍 Hover to zoom
-              </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-2">
               {(product.imgs || []).map((img, idx) => (
@@ -206,7 +211,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* INFO */}
-          <div className="order-1 md:order-2">
+          <div>
             <p className="text-xs font-bold uppercase text-accent" style={{ letterSpacing: '0.25em' }}>
               {product.brand}
             </p>
@@ -229,27 +234,6 @@ export default function ProductDetailPage() {
               <span className="text-sm font-bold">{(reviewSummary.averageRating || product.rating || 0).toFixed(1)}</span>
               <span className="text-sm text-gray-400">({reviewSummary.totalReviews || product.reviews || 0} reviews)</span>
             </div>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-4">
-                {tags.map((tag) => (
-                  <span key={tag} className="rounded-full bg-gray-100 px-3 py-1 text-xs uppercase tracking-[0.18em] text-gray-700">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {productAttributes.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2 mb-4">
-                {productAttributes.map((attribute) => (
-                  <div key={attribute.label} className="rounded-3xl border border-gray-200 bg-gray-50 px-4 py-4 text-sm text-gray-700">
-                    <div className="text-[0.7rem] uppercase tracking-[0.24em] text-gray-500">{attribute.label}?</div>
-                    <div className="mt-2 font-semibold text-gray-900">{attribute.value}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-
             <div className="flex flex-wrap items-baseline gap-3 mb-2">
               <span className="text-2xl sm:text-3xl font-bold">₹{product.price.toLocaleString('en-IN')}</span>
               {mrp && (
@@ -265,9 +249,7 @@ export default function ProductDetailPage() {
                 </>
               )}
             </div>
-            <p className="text-xs font-bold text-success">
-              ✓ In Stock — Ships in {product.estimated_delivery_days ? `${product.estimated_delivery_days} day${product.estimated_delivery_days === 1 ? '' : 's'}` : '2–3 days'}
-            </p>
+            <p className="text-xs font-bold text-success">✓ In Stock</p>
 
             <div className="border-t border-gray-200 my-6"></div>
 
@@ -344,6 +326,10 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
+            <div className="mb-6">
+              <PincodeCheck items={[{ product_id: product.id, quantity }]} />
+            </div>
+
             <div className="flex gap-3 sm:gap-6 mb-6 flex-wrap">
               <button
                 onClick={handleWishlist}
@@ -354,7 +340,7 @@ export default function ProductDetailPage() {
                 </svg>
                 Add to Wishlist
               </button>
-              <button className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 hover:text-black transition-all">
+              <button type="button" onClick={shareProduct} className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 hover:text-black transition-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="18" cy="5" r="3" />
                   <circle cx="6" cy="12" r="3" />
@@ -378,19 +364,40 @@ export default function ProductDetailPage() {
               </ul>
             </div>
 
+            {tags.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-4">
+                {tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-gray-100 px-3 py-1 text-xs uppercase tracking-[0.18em] text-gray-700">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {productAttributes.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2 mb-4">
+                {productAttributes.map((attribute) => (
+                  <div key={attribute.label} className="rounded-3xl border border-gray-200 bg-gray-50 px-4 py-4 text-sm text-gray-700">
+                    <div className="text-[0.7rem] uppercase tracking-[0.24em] text-gray-500">{attribute.label}</div>
+                    <div className="mt-2 font-semibold text-gray-900">{attribute.value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* ACCORDION */}
             <div className="mt-6">
               <AccordionItem
                 title="Shipping & Returns"
-                content="Free shipping on orders above ₹999. Standard delivery 2–5 business days. Easy 30-day returns for unworn items."
+                content="Free delivery on orders above ₹1,999. Enter your PIN code above to see the delivery date and charge. Return unworn items within 7 days of delivery."
               />
               <AccordionItem
                 title="Size & Fit"
-                content={`Model is 6'1" and wears size M. Oversized fit — size down for a regular look. Chest 38–40" for size M.`}
+                content="Pick your usual size. Unsure about the fit? Send us a message and we will help."
               />
               <AccordionItem
                 title="Care Instructions"
-                content="Machine wash cold on gentle cycle. Do not bleach. Tumble dry low or air dry. Wash inside out to preserve print."
+                content="Machine wash cold on gentle cycle. Do not bleach. Tumble dry low or air dry. Wash inside out."
               />
             </div>
           </div>
@@ -419,36 +426,7 @@ export default function ProductDetailPage() {
             ))}
           </div>
         ) : reviews.length > 0 ? (
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {reviews.map((review) => (
-              <div key={review.id} className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-black">{review.userName || 'Anonymous Customer'}</p>
-                    <p className="text-sm text-gray-500">{new Date(review.createdAt).toLocaleDateString('en-IN')}</p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-accent">{'★'.repeat(review.rating)}</div>
-                    {review.isVerifiedPurchase ? (
-                      <span className="mt-1 inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">✔ Verified Purchase</span>
-                    ) : null}
-                  </div>
-                </div>
-                {review.title ? <p className="mt-3 text-sm font-semibold text-gray-800">{review.title}</p> : null}
-                <p className="mt-3 text-sm leading-6 text-gray-600">{review.comment}</p>
-                <div className="mt-4 flex justify-start">
-                  <button type="button" className="rounded-full border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:border-black hover:text-black">
-                    Helpful
-                  </button>
-                </div>
-                {review.reviewImages && review.reviewImages.length > 0 ? (
-                  <div className="mt-4">
-                    <ReviewImageGallery images={review.reviewImages} limit={4} />
-                  </div>
-                ) : null}
-              </div>
-            ))}
-          </div>
+          <ProductReviews key={productId} reviews={reviews} />
         ) : (
           <div className="mt-6 rounded-3xl border border-dashed border-gray-200 bg-gray-50 p-8 text-center text-sm text-gray-500">
             No reviews yet for this product. Be the first to share your experience.

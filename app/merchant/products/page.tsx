@@ -91,11 +91,11 @@ export default function MerchantProducts() {
 
       setProducts((current) => current.filter((p) => p.id !== id));
     } catch (err) {
-      console.error('Failed to delete product:', err);
+      window.alert('Could not delete the product. Please try again.');
     }
   };
 
-  const categories = ['T-Shirts', 'Jackets', 'Hoodies', 'Pants', 'Accessories'];
+  const categories = Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[];
 
   const getProductImageUrl = (product: MerchantProduct) => {
     const fallback = 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=80';

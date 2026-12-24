@@ -50,7 +50,7 @@ export async function POST(req: Request) {
             console.error('Missing BACKEND_SECRET for Clerk webhook user sync');
           } else {
             // Call your backend API to sync user
-            await fetch(`${backendApiBase}/api/users/sync`, {
+            await fetch(`${backendApiBase.replace(/\/+$/, '').replace(/\/api$/, '')}/api/users/sync`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
